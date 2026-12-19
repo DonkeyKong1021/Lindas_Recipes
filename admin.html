@@ -1,9 +1,9 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=referrer content=no-referrer><meta name=robots content=noindex><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://jiizgukpsfwjkunvpapm.supabase.co; base-uri 'none'; form-action 'none'">
-<title>Recipe review · Linda’s Cookbook</title>
+<title>Recipe review · Kulas Family Cookbook</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#faf6ec;color:#303527;font:16px/1.5 system-ui;border-top:12px solid #943729}main{width:min(94%,1020px);margin:32px auto}header,nav,section{display:flex;flex-wrap:wrap;gap:10px;align-items:center}header{justify-content:space-between}a{color:#405b45}h1,h2{font:normal clamp(32px,5vw,52px) Georgia;color:#913426;margin:20px 0}h2{font-size:28px;margin-top:0}form,aside{background:#fffef9;border:1px solid #ded6c4;padding:clamp(16px,3vw,30px);border-radius:12px}#login{max-width:530px;margin:36px auto}button,input,textarea,select{font:inherit;color:inherit;border:1px solid #cfc8b9;padding:10px;border-radius:7px;background:white}input,textarea,select{width:100%;margin:4px 0 14px}textarea{resize:vertical}button{cursor:pointer}button:hover{border-color:#405b45}button:disabled{opacity:.55;cursor:wait}.primary,[aria-pressed=true]{background:#405b45;color:white}.danger{color:#943729}article{display:grid;grid-template-columns:32% 1fr;gap:16px;align-items:start;margin-top:16px}aside{padding:10px;max-height:65vh;overflow:auto}aside button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;margin:3px 0;border-color:transparent}small{display:block}img{max-width:100%;max-height:320px}input[type=checkbox]{width:auto}#notice{color:#803122}label{display:block}#edit{min-width:0}section{position:sticky;bottom:0;background:#fffef9;padding:12px 0} [hidden]{display:none!important}@media(max-width:690px){article{display:block}aside{max-height:180px;margin-bottom:16px}}
 </style>
-<main><header><a href="./">← Linda’s Cookbook</a><button id=logout hidden>Sign out</button></header><h1>Recipe review</h1>
+<main><header><a href="./">← Kulas Family Cookbook</a><button id=logout hidden>Sign out</button></header><h1>Recipe review</h1>
 <p id=notice role=status></p>
 <form id=login><h2>Owner sign-in</h2>
 <label>Email address<input type=email name=email autocomplete=username required></label>
@@ -15,7 +15,19 @@
 <label>New password<input id=newPass type=password autocomplete=new-password minlength=12 required></label>
 <label>Confirm password<input id=repeatPass type=password autocomplete=new-password minlength=12 required></label>
 <p>Use at least 12 characters.</p><button class=primary>Save password</button></form>
-<div hidden id=panel><nav id=tabs></nav>
+<style>
+details{padding:18px;margin:0 0 22px;background:#fffdf7;border:1px solid #ded6c4;border-radius:10px}
+summary{cursor:pointer;font:24px Georgia;color:#913426}
+#directory div{display:flex;gap:9px;flex-wrap:wrap;align-items:center;padding:12px 0;border-bottom:1px solid #ddd}
+#directory strong{margin-right:auto;overflow-wrap:anywhere}#directory button{font-size:14px}
+#secret{margin-top:16px;background:#edf1e7;padding:14px}#secret input{font-family:monospace}
+#directory,#secret,aside{overflow-wrap:anywhere}
+</style>
+<div hidden id=panel><details id=family><summary>Manage family sections</summary>
+<p>Choose a public section name. Share its private sign-in code with one person. Anyone with the code can submit to that section for your approval.</p>
+<form id=createBook><label>Section name<input id=labelText placeholder="Sam’s Cookbook" required maxlength=60></label><button class=primary>Create section</button></form>
+<div hidden id=secret><strong id=issued></strong><p>Copy this code now. You can replace it later, but you can’t view it again.</p><input aria-label="Private sign-in code" readonly id=invite><button id=copyCode>Copy code</button> <button id=done>Hide code</button></div>
+<p role=status id=familyStatus></p><div id=directory></div></details><nav id=tabs></nav>
 <article><aside id=list></aside>
 <form id=edit hidden>
 <h2 id=heading></h2>
@@ -37,7 +49,48 @@ let recovery=hash.get("type")==="recovery",setup=$("setup")
 history.replaceState(null,'',location.pathname);hash=null
 let state='pending',selected=null,dirty=false,busy=false,rows=[],timer
 const say=s=>notice.textContent=s
+let sections=[]
+function clearCode(){$('invite').value='';$('secret').hidden=true;$('copyCode').textContent='Copy code'}
+$('done').onclick=clearCode
+$('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText($('invite').value);$('copyCode').textContent='Copied'}catch{$('invite').select()}}
+$('family').ontoggle=()=>{if(!$('family').open)clearCode()}
+const guest='00000000-0000-4000-8000-000000000002',original='00000000-0000-4000-8000-000000000001'
+function bookLabel(row){
+ const ref=Array.isArray(row.family_entries)?row.family_entries[0]:row.family_entries
+ return sections.find(b=>b.id===(ref?.book_id||guest))?.label||'Family contributions'
+}
+async function manage(action,book=null,title=null){
+ let status=$('familyStatus')
+ if(action!=='list'&&!$('secret').hidden&&!confirm('Have you saved the current code? It will be hidden.'))return
+ if(book&&action!=='rename'&&!confirm('Change access for '+book.label+'? Any previous code will stop working.'))return
+ $('family').inert=true;status.textContent=''
+ try{
+ if(action!=='list'){
+ const result=await api('/rest/v1/rpc/family_manage','POST',{action,book:book?.id||null,title})
+ if(!token)return
+ clearCode();$('createBook').reset()
+ if(result.code){$('invite').value=result.code;$('issued').textContent='Private code for '+(title||book.label);$('secret').hidden=false}
+ else status.textContent=action==='disable'?'Sign-in disabled. Published recipes are unchanged.':'Section renamed.'
+ }
+ let entries=await api('/rest/v1/rpc/family_manage','POST',{action:'list'})
+ if(!token)return
+ sections=entries;$('directory').replaceChildren()
+ for(let b of sections){
+ if(b.id===guest)continue
+ let el=document.createElement('div'),name=document.createElement('strong');name.textContent=b.label;el.append(name)
+ function button(label,fn){let btn=document.createElement('button');btn.textContent=label;btn.onclick=fn;el.append(btn)}
+ if(b.id!==original)button('Rename',()=>{let title=prompt('Public section name',b.label)?.trim();if(title)manage('rename',b,title)})
+ button(b.enabled?'Replace code':'Create code',()=>manage('replace',b))
+ if(b.enabled)button('Disable access',()=>manage('disable',b))
+ $('directory').append(el)
+ }
+ }catch{status.textContent='Could not update the directory. Check the connection and use a unique section name.'}
+ finally{$('family').inert=false}
+}
+$('createBook').onsubmit=e=>{e.preventDefault();let label=$('labelText').value.trim();if(label)manage('create',null,label)}
 function reset(message){
+ clearCode();sections=[];$('directory').replaceChildren();$('createBook').reset();$('family').open=false
+
  clearTimeout(timer);setup.hidden=true;setup.reset();login.reset();recovery=false;token=null;selected=null;rows=[];dirty=false;edit.reset();list.replaceChildren();$('preview').removeAttribute('src');$('heading').textContent='';panel.hidden=edit.hidden=$('logout').hidden=true;login.hidden=false;say(message)
 }
 async function api(path,method='GET',data){
@@ -82,7 +135,7 @@ setup.onsubmit=async e=>{
  try{
  await api('/auth/v1/user','PUT',{password:$('newPass').value})
  setup.reset();setup.hidden=true;recovery=false
- await load(state,'Password saved. Use it next time you sign in.')
+ await manage('list');await load(state,'Password saved. Use it next time you sign in.')
  }catch(e){error(e)}finally{button.disabled=false}
 }
 $('logout').onclick=async()=>{if(!safe())return;const end=api('/auth/v1/logout?scope=local','POST');reset('Signed out.');try{await end}catch{say('Signed out on this page. The server could not confirm session revocation.')}}
@@ -90,7 +143,7 @@ function choose(row){
  if(!safe())return
  selected=row;edit.reset();edit.hidden=false;dirty=false
  for(let el of edit.elements)if(el.name)el.value=row[el.name]
- $('heading').textContent='Submitted '+new Date(row.submitted_at).toLocaleDateString()
+ $('heading').textContent=bookLabel(row)+' · '+new Date(row.submitted_at).toLocaleDateString()
  $('picture').hidden=!row.photo;$('preview').removeAttribute('src');if(row.photo)$('preview').src=row.photo
  $('approve').hidden=state==='approved';$('reject').hidden=state==='rejected';$('returnBtn').hidden=state==='pending'
  for(let b of list.children)b.setAttribute('aria-pressed',b.value===row.id)
@@ -98,11 +151,11 @@ function choose(row){
 async function load(next,message='',offset=0){
  lock(true);say('Loading recipes…')
  try{
- let batch=await api(table+'?select=*&status=eq.'+next+'&order=submitted_at.asc,id.asc&limit=50&offset='+offset)
+ let batch=await api(table+'?select=*,family_entries(book_id)&status=eq.'+next+'&order=submitted_at.asc,id.asc&limit=50&offset='+offset)
  if(!token)return
  state=next;rows=batch;selected=null;dirty=false;edit.hidden=true;edit.reset();$('preview').removeAttribute('src');list.replaceChildren()
  for(let b of $('tabs').children)b.setAttribute('aria-pressed',b.value===state)
- for(let row of rows){let b=document.createElement('button'),small=document.createElement('small');b.textContent=row.title;small.textContent=row.contributor;b.append(small);b.value=row.id;b.onclick=()=>choose(row);list.append(b)}
+ for(let row of rows){let b=document.createElement('button'),small=document.createElement('small');b.textContent=row.title;small.textContent=bookLabel(row)+' · '+row.contributor;b.append(small);b.value=row.id;b.onclick=()=>choose(row);list.append(b)}
  if(!rows.length)list.textContent='No '+state+' recipes.'
  if(offset){let back=document.createElement('button');back.textContent='Previous page';back.onclick=()=>{if(safe())load(state,'',offset-50)};list.append(back)}
  if(rows.length===50){let more=document.createElement('button');more.textContent='Next page';more.onclick=()=>{if(safe())load(state,'',offset+50)};list.append(more)}
@@ -137,7 +190,7 @@ async function start(){
  $('logout').hidden=false
  timer=setTimeout(()=>reset('Session ended. Sign in again.'),55*60000)
  if(recovery){setup.hidden=false;say('');return}
- await load(state)
+ await manage('list');await load(state)
  }catch(e){reset(e.message)}
 }
 window.addEventListener('pagehide',()=>reset('Sign in again to review recipes.'))
