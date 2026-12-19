@@ -5,8 +5,16 @@
 </style>
 <main><header><a href="./">← Linda’s Cookbook</a><button id=logout hidden>Sign out</button></header><h1>Recipe review</h1>
 <p id=notice role=status></p>
-<form id=login><h2>Owner sign-in</h2><p>Enter the cookbook owner’s email. Open the link in your inbox to review submissions. On your first visit, the email may ask you to confirm your address.</p>
-<label>Email address<input type=email name=email autocomplete=email required></label><button class=primary>Email me a sign-in link</button></form>
+<form id=login><h2>Owner sign-in</h2>
+<label>Email address<input type=email name=email autocomplete=username required></label>
+<label>Password<input type=password name=password autocomplete=current-password required></label>
+<button class=primary id=signin>Sign in</button>
+<p><button type=button id=recover>Set or reset password</button></p>
+<small>For first-time setup or a forgotten password, enter your email above and request a reset link. Regular sign-in doesn’t send email.</small></form>
+<form hidden id=setup style="max-width:530px;margin:32px auto"><h2>Choose a password</h2>
+<label>New password<input id=newPass type=password autocomplete=new-password minlength=12 required></label>
+<label>Confirm password<input id=repeatPass type=password autocomplete=new-password minlength=12 required></label>
+<p>Use at least 12 characters.</p><button class=primary>Save password</button></form>
 <div hidden id=panel><nav id=tabs></nav>
 <article><aside id=list></aside>
 <form id=edit hidden>
@@ -25,27 +33,57 @@
 const $=id=>document.getElementById(id), login=$('login'), edit=$('edit'), notice=$('notice'),panel=$('panel'),list=$('list')
 const base='https://jiizgukpsfwjkunvpapm.supabase.co',key='sb_publishable_4DF739iX3k7_tqcweEbWCg_tEddZ9GM',table='/rest/v1/cookbook_recipes',callback='https://donkeykong1021.github.io/Lindas_Recipes/admin.html'
 let hash=new URLSearchParams(location.hash.slice(1)),token=hash.get('access_token'),invalid=hash.has('error')||location.search.includes('error=')
+let recovery=hash.get("type")==="recovery",setup=$("setup")
 history.replaceState(null,'',location.pathname);hash=null
 let state='pending',selected=null,dirty=false,busy=false,rows=[],timer
 const say=s=>notice.textContent=s
 function reset(message){
- clearTimeout(timer);token=null;selected=null;rows=[];dirty=false;edit.reset();list.replaceChildren();$('preview').removeAttribute('src');$('heading').textContent='';panel.hidden=edit.hidden=$('logout').hidden=true;login.hidden=false;say(message)
+ clearTimeout(timer);setup.hidden=true;setup.reset();login.reset();recovery=false;token=null;selected=null;rows=[];dirty=false;edit.reset();list.replaceChildren();$('preview').removeAttribute('src');$('heading').textContent='';panel.hidden=edit.hidden=$('logout').hidden=true;login.hidden=false;say(message)
 }
 async function api(path,method='GET',data){
  const headers={apikey:key,'Content-Type':'application/json'}
  if(token)headers.Authorization='Bearer '+token
  if(method==='PATCH')headers.Prefer='return=representation'
  let r=await fetch(base+path,{method,headers,body:JSON.stringify(data),signal:AbortSignal.timeout(20000),cache:'no-store'})
- if(!r.ok)throw Error(r.status===429?'Too many requests. Wait a few minutes before trying again.':r.status===401?'Sign-in expired. Open a new sign-in link.':'Request failed. Check your connection and try again.')
+ if(!r.ok){
+ const reason=(await r.json().catch(()=>({}))).code
+ if(reason==='over_email_send_rate_limit')throw Error('Email limit reached. Wait up to an hour before requesting another link. Password sign-in is still available.')
+ if(r.status===429)throw Error('Too many attempts. Please wait before trying again.')
+ if(path.includes('/token?')&&[400,401,422].includes(r.status))throw Error('Email or password not recognized. Check both or use Set or reset password.')
+ if(reason==='same_password')throw Error('Choose a password different from the current one.')
+ if(reason==='weak_password')throw Error('Choose a stronger password and try again.')
+ throw Error(r.status===401?'Sign-in expired. Please sign in again.':'Request failed. Please try again later.')
+ }
  return r.status===204?null:r.json()
 }
 function safe(){return !busy&&(!dirty||confirm('Discard your unsaved edits?'))}
 function lock(value){busy=value;edit.inert=value;list.inert=value;$('tabs').inert=value}
 function error(e){say(e.message);notice.scrollIntoView({block:'center'})}
+function loginLock(locked){$('signin').disabled=$('recover').disabled=locked}
 login.onsubmit=async e=>{
- e.preventDefault();const button=login.querySelector('button');button.disabled=true
- try{await api('/auth/v1/otp?redirect_to='+encodeURIComponent(callback),'POST',{email:login.elements.email.value.trim(),create_user:true});say('Check your inbox for the sign-in link. Only the verified owner can review recipes.')}
- catch(e){error(e)}finally{button.disabled=false}
+ e.preventDefault();if($('signin').disabled)return
+ loginLock(true);say('Signing in…')
+ try{
+ const auth=await api('/auth/v1/token?grant_type=password','POST',{email:login.elements.email.value.trim(),password:login.elements.password.value})
+ if(!auth.access_token)throw Error('Could not sign in. Please try again.')
+ token=auth.access_token;login.reset();await start()
+ }catch(e){error(e)}finally{loginLock(false)}
+}
+$('recover').onclick=async()=>{
+ if(!login.elements.email.reportValidity())return
+ loginLock(true);say('Requesting a password link…')
+ try{await api('/auth/v1/recover?redirect_to='+encodeURIComponent(callback),'POST',{email:login.elements.email.value.trim()});say('If the address is registered, check your inbox for a password reset link. Open it to choose a password.')}
+ catch(e){error(e)}finally{loginLock(false)}
+}
+setup.onsubmit=async e=>{
+ e.preventDefault()
+ if($('newPass').value!==$('repeatPass').value){say('Passwords do not match.');return}
+ let button=setup.querySelector('button');button.disabled=true
+ try{
+ await api('/auth/v1/user','PUT',{password:$('newPass').value})
+ setup.reset();setup.hidden=true;recovery=false
+ await load(state,'Password saved. Use it next time you sign in.')
+ }catch(e){error(e)}finally{button.disabled=false}
 }
 $('logout').onclick=async()=>{if(!safe())return;const end=api('/auth/v1/logout?scope=local','POST');reset('Signed out.');try{await end}catch{say('Signed out on this page. The server could not confirm session revocation.')}}
 function choose(row){
@@ -92,12 +130,13 @@ edit.onsubmit=async e=>{
  }catch(e){error(e)}finally{lock(false)}
 }
 async function start(){
- if(!token){if(invalid)say('That link is invalid or expired. Request another below.');return}
+ if(!token){if(invalid)say('That link is invalid or expired. Use Set or reset password to request another.');return}
  login.hidden=true;say('Verifying access…')
  try{
  if(await api('/rest/v1/rpc/cookbook_is_owner','POST',{})!==true){reset('This account does not have permission to review recipes.');return}
  $('logout').hidden=false
  timer=setTimeout(()=>reset('Session ended. Sign in again.'),55*60000)
+ if(recovery){setup.hidden=false;say('');return}
  await load(state)
  }catch(e){reset(e.message)}
 }
