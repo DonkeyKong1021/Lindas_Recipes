@@ -1,0 +1,106 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=referrer content=no-referrer><meta name=robots content=noindex><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://jiizgukpsfwjkunvpapm.supabase.co; base-uri 'none'; form-action 'none'">
+<title>Recipe review · Linda’s Cookbook</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#faf6ec;color:#303527;font:16px/1.5 system-ui;border-top:12px solid #943729}main{width:min(94%,1020px);margin:32px auto}header,nav,section{display:flex;flex-wrap:wrap;gap:10px;align-items:center}header{justify-content:space-between}a{color:#405b45}h1,h2{font:normal clamp(32px,5vw,52px) Georgia;color:#913426;margin:20px 0}h2{font-size:28px;margin-top:0}form,aside{background:#fffef9;border:1px solid #ded6c4;padding:clamp(16px,3vw,30px);border-radius:12px}#login{max-width:530px;margin:36px auto}button,input,textarea,select{font:inherit;color:inherit;border:1px solid #cfc8b9;padding:10px;border-radius:7px;background:white}input,textarea,select{width:100%;margin:4px 0 14px}textarea{resize:vertical}button{cursor:pointer}button:hover{border-color:#405b45}button:disabled{opacity:.55;cursor:wait}.primary,[aria-pressed=true]{background:#405b45;color:white}.danger{color:#943729}article{display:grid;grid-template-columns:32% 1fr;gap:16px;align-items:start;margin-top:16px}aside{padding:10px;max-height:65vh;overflow:auto}aside button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;margin:3px 0;border-color:transparent}small{display:block}img{max-width:100%;max-height:320px}input[type=checkbox]{width:auto}#notice{color:#803122}label{display:block}#edit{min-width:0}section{position:sticky;bottom:0;background:#fffef9;padding:12px 0} [hidden]{display:none!important}@media(max-width:690px){article{display:block}aside{max-height:180px;margin-bottom:16px}}
+</style>
+<main><header><a href="./">← Linda’s Cookbook</a><button id=logout hidden>Sign out</button></header><h1>Recipe review</h1>
+<p id=notice role=status></p>
+<form id=login><h2>Owner sign-in</h2><p>Enter the cookbook owner’s email. Open the link in your inbox to review submissions. On your first visit, the email may ask you to confirm your address.</p>
+<label>Email address<input type=email name=email autocomplete=email required></label><button class=primary>Email me a sign-in link</button></form>
+<div hidden id=panel><nav id=tabs></nav>
+<article><aside id=list></aside>
+<form id=edit hidden>
+<h2 id=heading></h2>
+<label>Recipe name<input name=title maxlength=120 required></label>
+<label>Contributor<input name=contributor maxlength=80 required></label>
+<label>Category<select name=category><option>Breakfast<option>Soups<option>Salads<option>Main fare &amp; sides<option>Bread<option>Desserts<option>Appetizers</select></label>
+<label>Ingredients · one per line<textarea name=ingredients rows=6 required maxlength=4000></textarea></label>
+<label>Directions<textarea name=directions rows=7 required maxlength=8000></textarea></label>
+<label>Family memory<textarea name=memory rows=3 maxlength=1200></textarea></label>
+<div id=picture hidden><img id=preview alt="Submitted dish"><label><input type=checkbox id=remove> Remove photo when saving</label></div>
+<section><button id=save value=save>Save edits</button><button class=primary id=approve value=approved>Approve</button><button class=danger id=reject value=rejected>Reject</button><button id=returnBtn value=pending>Return to pending</button></section>
+</form></article></div></main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id), login=$('login'), edit=$('edit'), notice=$('notice'),panel=$('panel'),list=$('list')
+const base='https://jiizgukpsfwjkunvpapm.supabase.co',key='sb_publishable_4DF739iX3k7_tqcweEbWCg_tEddZ9GM',table='/rest/v1/cookbook_recipes',callback='https://donkeykong1021.github.io/Lindas_Recipes/admin.html'
+let hash=new URLSearchParams(location.hash.slice(1)),token=hash.get('access_token'),invalid=hash.has('error')||location.search.includes('error=')
+history.replaceState(null,'',location.pathname);hash=null
+let state='pending',selected=null,dirty=false,busy=false,rows=[],timer
+const say=s=>notice.textContent=s
+function reset(message){
+ clearTimeout(timer);token=null;selected=null;rows=[];dirty=false;edit.reset();list.replaceChildren();$('preview').removeAttribute('src');$('heading').textContent='';panel.hidden=edit.hidden=$('logout').hidden=true;login.hidden=false;say(message)
+}
+async function api(path,method='GET',data){
+ const headers={apikey:key,'Content-Type':'application/json'}
+ if(token)headers.Authorization='Bearer '+token
+ if(method==='PATCH')headers.Prefer='return=representation'
+ let r=await fetch(base+path,{method,headers,body:JSON.stringify(data),signal:AbortSignal.timeout(20000),cache:'no-store'})
+ if(!r.ok)throw Error(r.status===429?'Too many requests. Wait a few minutes before trying again.':r.status===401?'Sign-in expired. Open a new sign-in link.':'Request failed. Check your connection and try again.')
+ return r.status===204?null:r.json()
+}
+function safe(){return !busy&&(!dirty||confirm('Discard your unsaved edits?'))}
+function lock(value){busy=value;edit.inert=value;list.inert=value;$('tabs').inert=value}
+function error(e){say(e.message);notice.scrollIntoView({block:'center'})}
+login.onsubmit=async e=>{
+ e.preventDefault();const button=login.querySelector('button');button.disabled=true
+ try{await api('/auth/v1/otp?redirect_to='+encodeURIComponent(callback),'POST',{email:login.elements.email.value.trim(),create_user:true});say('Check your inbox for the sign-in link. Only the verified owner can review recipes.')}
+ catch(e){error(e)}finally{button.disabled=false}
+}
+$('logout').onclick=async()=>{if(!safe())return;const end=api('/auth/v1/logout?scope=local','POST');reset('Signed out.');try{await end}catch{say('Signed out on this page. The server could not confirm session revocation.')}}
+function choose(row){
+ if(!safe())return
+ selected=row;edit.reset();edit.hidden=false;dirty=false
+ for(let el of edit.elements)if(el.name)el.value=row[el.name]
+ $('heading').textContent='Submitted '+new Date(row.submitted_at).toLocaleDateString()
+ $('picture').hidden=!row.photo;$('preview').removeAttribute('src');if(row.photo)$('preview').src=row.photo
+ $('approve').hidden=state==='approved';$('reject').hidden=state==='rejected';$('returnBtn').hidden=state==='pending'
+ for(let b of list.children)b.setAttribute('aria-pressed',b.value===row.id)
+}
+async function load(next,message='',offset=0){
+ lock(true);say('Loading recipes…')
+ try{
+ let batch=await api(table+'?select=*&status=eq.'+next+'&order=submitted_at.asc,id.asc&limit=50&offset='+offset)
+ if(!token)return
+ state=next;rows=batch;selected=null;dirty=false;edit.hidden=true;edit.reset();$('preview').removeAttribute('src');list.replaceChildren()
+ for(let b of $('tabs').children)b.setAttribute('aria-pressed',b.value===state)
+ for(let row of rows){let b=document.createElement('button'),small=document.createElement('small');b.textContent=row.title;small.textContent=row.contributor;b.append(small);b.value=row.id;b.onclick=()=>choose(row);list.append(b)}
+ if(!rows.length)list.textContent='No '+state+' recipes.'
+ if(offset){let back=document.createElement('button');back.textContent='Previous page';back.onclick=()=>{if(safe())load(state,'',offset-50)};list.append(back)}
+ if(rows.length===50){let more=document.createElement('button');more.textContent='Next page';more.onclick=()=>{if(safe())load(state,'',offset+50)};list.append(more)}
+ panel.hidden=false;lock(false);if(rows.length)choose(rows[0]);say(message);scrollTo(0,0)
+ }catch(e){error(e)}finally{lock(false)}
+}
+for(let name of ['Pending','Approved','Rejected','Refresh']){
+ let b=document.createElement('button');b.textContent=name;b.value=name.toLowerCase();b.onclick=()=>{if(safe())load(name==='Refresh'?state:b.value)};$('tabs').append(b)
+}
+edit.oninput=()=>dirty=true
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}}
+edit.onsubmit=async e=>{
+ e.preventDefault();if(busy||!selected)return
+ let target=e.submitter?.value||'save',data=Object.fromEntries([...new FormData(edit)].map(([k,v])=>[k,v.trim()]))
+ if(Object.entries(data).some(([k,v])=>k!=='memory'&&!v)){error(Error('Complete all required fields.'));return}
+ if($('remove').checked)data.photo=null
+ if(target!=='save')data.status=target
+ if(target==='approved'||(target==='save'&&state==='approved')){if(!confirm('Publish this version of “'+data.title+'” in the public cookbook?'))return}
+ else if(target!=='save'&&!confirm('Save edits and move “'+data.title+'” to '+target+'? It will stay out of the public cookbook.'))return
+ lock(true)
+ try{
+ let result=await api(table+'?id=eq.'+selected.id+'&status=eq.'+state+'&select=id','PATCH',data)
+ if(result.length!==1)throw Error('The recipe changed elsewhere. Refresh the queue before trying again.')
+ dirty=false;await load(state,target==='save'?'Edits saved.':'Recipe moved to '+target+'.')
+ }catch(e){error(e)}finally{lock(false)}
+}
+async function start(){
+ if(!token){if(invalid)say('That link is invalid or expired. Request another below.');return}
+ login.hidden=true;say('Verifying access…')
+ try{
+ if(await api('/rest/v1/rpc/cookbook_is_owner','POST',{})!==true){reset('This account does not have permission to review recipes.');return}
+ $('logout').hidden=false
+ timer=setTimeout(()=>reset('Session ended. Sign in again.'),55*60000)
+ await load(state)
+ }catch(e){reset(e.message)}
+}
+window.addEventListener('pagehide',()=>reset('Sign in again to review recipes.'))
+start()
+</script></html>
