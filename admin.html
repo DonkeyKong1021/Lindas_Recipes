@@ -6,8 +6,8 @@
 <main><header><a href="./">← Kulas Family Cookbook</a><button id=logout hidden>Sign out</button></header><h1>Recipe review</h1>
 <p id=notice role=status></p>
 <form id=login><h2>Owner sign-in</h2>
-<label>Email address<input type=email name=email autocomplete=username required></label>
-<label>Password<input type=password name=password autocomplete=current-password required></label>
+<label>Email address<input type=email name=email autocomplete=username autofocus enterkeyhint=next required></label>
+<label>Password<input type=password name=password autocomplete=current-password enterkeyhint=go required></label>
 <button class=primary id=signin>Sign in</button>
 <p><button type=button id=recover>Set or reset password</button></p>
 <small>For first-time setup or a forgotten password, enter your email above and request a reset link. Regular sign-in doesn’t send email.</small></form>
@@ -183,7 +183,7 @@ edit.onsubmit=async e=>{
  }catch(e){error(e)}finally{lock(false)}
 }
 async function start(){
- if(!token){if(invalid)say('That link is invalid or expired. Use Set or reset password to request another.');return}
+ if(!token){login.elements.email.focus();if(invalid)say('That link is invalid or expired. Use Set or reset password to request another.');return}
  login.hidden=true;say('Verifying access…')
  try{
  if(await api('/rest/v1/rpc/cookbook_is_owner','POST',{})!==true){reset('This account does not have permission to review recipes.');return}
