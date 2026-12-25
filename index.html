@@ -60,7 +60,7 @@ header{gap:18px}h1{font-size:clamp(29px,4.3vw,54px)}#total{white-space:nowrap}
 </style>
 <dialog id=signinBox aria-labelledby=familyTitle><section><h2 id=familyTitle>Family sign-in</h2><button id=cancelLogin>Close</button></section>
 <form id=memberForm><p>Use the private code the cookbook owner shared with you. Your code opens your family section for contributions until you sign out or reload.</p>
-<label>Section code<input id=pass type=password required maxlength=80 autocomplete=off></label><button type=submit>Sign in</button><p id=loginResult role=status></p></form></dialog>
+<label>Section code<input id=pass type=password autofocus enterkeyhint=go required maxlength=80 autocomplete=off></label><button type=submit>Sign in</button><p id=loginResult role=status></p></form></dialog>
 <main><div id=shelf><small>Cookbook</small><select id=book aria-label="Cookbook section"><option value="">All family recipes</option></select><button id=member>Family sign-in</button><span id=who></span></div><nav aria-label="Browse recipes">
 <div><small>Category</small><select id=category aria-label="Category"><option value="">All categories</option></select></div>
 <div><span id=count aria-live=polite></span><small>Recipe</small><select id=list aria-label="Recipe"></select></div>
@@ -124,7 +124,7 @@ function leave(){
 $('member').onclick=()=>{
  if(send.disabled)return
  if(member){leave();return}
- $('loginResult').textContent='';$('signinBox').showModal()
+ $('loginResult').textContent='';$('signinBox').showModal();$('pass').focus()
 }
 $('cancelLogin').onclick=()=>$('signinBox').close()
 $('signinBox').onclose=()=>$('pass').value=''
