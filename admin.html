@@ -5,7 +5,14 @@
 #secret button{margin:3px 0}#secret{overflow-wrap:anywhere}#secret input{min-width:0}
 </style>
 <main><header><a href="./">← Kulas Family Cookbook</a><button id=logout hidden>Sign out</button></header><h1 id=pageTitle>Kulas Family Cookbook</h1>
-<p id=notice role=status></p>
+<style>
+.photoFields{border:1px solid #d9d1be;border-radius:8px;margin:14px 0;padding:12px;min-width:0}
+.photoFields legend{font:16px system-ui;color:#405b45}
+.photoFields label{display:block;font:15px system-ui;border:0;padding:0}
+.photoFields input{display:block;width:100%;font:14px system-ui;margin:6px 0 12px;padding:8px}
+#photoPreview{max-width:100%;max-height:220px;border-radius:6px}
+@media(pointer:fine) and (min-width:761px){.cameraLabel{display:none!important}}
+</style><p id=notice role=status></p>
 <form id=login><h2>Sign in</h2>
 <label>Email address<input type=email name=email autocomplete=username autofocus enterkeyhint=next required></label>
 <label>Password<input type=password name=password autocomplete=current-password enterkeyhint=go required></label>
@@ -32,7 +39,10 @@ summary{cursor:pointer;font:24px Georgia;color:#913426}
 <label>Ingredients · one per line<textarea name=ingredients required maxlength=4000 rows=4></textarea></label>
 <label>Directions<textarea name=directions required maxlength=8000 rows=5></textarea></label>
 <label>Family memory (optional)<textarea name=memory maxlength=1200 rows=2></textarea></label>
-<label>Dish photo (optional, up to 10 MB)<input type=file id=picture accept="image/jpeg,image/png,image/webp"></label>
+<fieldset class=photoFields><legend>Dish photo (optional)</legend>
+<label>Upload an image<input type=file id=picture accept="image/jpeg,image/png,image/webp"></label>
+<label class=cameraLabel>Take a photo<input type=file id=camera accept="image/*" capture="environment"></label>
+<img id=photoPreview hidden alt="Selected dish photo"><button type=button id=clearPhoto hidden>Remove photo</button></fieldset>
 <button type=submit>Send for review</button>
 </form><p role=status id=feedback></p></div>
 <style>#people div{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid #ded6c4;padding:14px 0}#people strong{margin-right:auto;overflow-wrap:anywhere}#people small{font-weight:400}#memberArea{max-width:680px;margin:auto}#memberArea button{background:#405b45;color:white}#inviteStatus{color:#803122}</style>
@@ -55,7 +65,7 @@ summary{cursor:pointer;font:24px Georgia;color:#913426}
 <label>Ingredients · one per line<textarea name=ingredients rows=6 required maxlength=4000></textarea></label>
 <label>Directions<textarea name=directions rows=7 required maxlength=8000></textarea></label>
 <label>Family memory<textarea name=memory rows=3 maxlength=1200></textarea></label>
-<div id=picture hidden><img id=preview alt="Submitted dish"><label><input type=checkbox id=remove> Remove photo when saving</label></div>
+<div id=reviewPhoto hidden><img id=preview alt="Submitted dish"><label><input type=checkbox id=remove> Remove photo when saving</label></div>
 <section><button id=save value=save>Save edits</button><button class=primary id=approve value=approved>Approve</button><button class=danger id=reject value=rejected>Reject</button><button id=returnBtn value=pending>Return to pending</button></section>
 </form></article></div></main>
 <script>
@@ -170,7 +180,7 @@ function choose(row){
  selected=row;edit.reset();edit.hidden=false;dirty=false
  for(let el of edit.elements)if(el.name)el.value=row[el.name]
  $('heading').textContent=bookLabel(row)+' · '+new Date(row.submitted_at).toLocaleDateString()
- $('picture').hidden=!row.photo;$('preview').removeAttribute('src');if(row.photo)$('preview').src=row.photo
+ $('reviewPhoto').hidden=!row.photo;$('preview').removeAttribute('src');if(row.photo)$('preview').src=row.photo
  $('approve').hidden=state==='approved';$('reject').hidden=state==='rejected';$('returnBtn').hidden=state==='pending'
  for(let b of list.children)b.setAttribute('aria-pressed',b.value===row.id)
 }
@@ -256,7 +266,25 @@ async function inviteAction(operation,recipient){
  finally{users.inert=false;if(operation==='add'&&saved&&token&&owner){await manage('list');refreshBooks()}}
 }
 $('addUser').onsubmit=e=>{e.preventDefault();inviteAction('add',$('recipient').value.trim().toLowerCase())}
-const form=$('recipeForm'),send=form.querySelector('button')
+const form=$('recipeForm'),send=form.querySelector('button[type=submit]')
+let photoFile=null,photoURL=null
+function clearPhoto(){
+ photoFile=null
+ if(photoURL)URL.revokeObjectURL(photoURL)
+ photoURL=null;$('picture').value=$('camera').value=''
+ $('photoPreview').removeAttribute('src');$('photoPreview').hidden=$('clearPhoto').hidden=true
+}
+for(let id of ['picture','camera'])$(id).onchange=()=>{
+ let file=$(id).files[0];if(!file)return
+ if(file.size>10000000){clearPhoto();alert('Choose an image under 10 MB.');return}
+ if(photoURL)URL.revokeObjectURL(photoURL)
+ photoFile=file;photoURL=URL.createObjectURL(file)
+ $(id==='picture'?'camera':'picture').value=''
+ $('photoPreview').src=photoURL;$('photoPreview').hidden=$('clearPhoto').hidden=false
+}
+$('clearPhoto').onclick=clearPhoto
+form.addEventListener('reset',clearPhoto)
+
 for(let opt of edit.elements.category.options)$('kind').add(opt.cloneNode(true))
 function showMember(){
  $('memberArea').hidden=false;$('pageTitle').textContent=member.label
@@ -284,7 +312,7 @@ form.onsubmit=async event=>{
  if(Object.entries(fields).some(([k,v])=>k!=='memory'&&!v)){msg.textContent='Please complete the required fields.';return}
  send.disabled=true;msg.textContent='Preparing recipe…'
  try{
- try{fields.photo=await compress($('picture').files[0])}catch{msg.textContent='Please choose a smaller JPEG, PNG or WebP photo, or remove it.';return}
+ try{fields.photo=await compress(photoFile)}catch{msg.textContent='Please choose a smaller JPEG, PNG or WebP photo, or remove it.';return}
  msg.textContent='Sending…'
  await api(memberPath,'POST',{recipe:fields})
  form.reset();msg.textContent='Thank you! Your recipe is waiting for approval.'
