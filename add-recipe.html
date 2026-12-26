@@ -18,17 +18,30 @@ button{font:inherit;padding:9px 14px;border:1px solid #cfc5b2;border-radius:7px;
 .entry-row button,.entry-tools button{padding:7px 10px;font-size:14px}
 .entry-tools details{margin-top:10px}.entry-tools summary{cursor:pointer;color:#405b45;width:fit-content}
 .entry-tools textarea{margin:8px 0;min-height:76px}
-.scanner{margin-bottom:14px}.scanner summary{cursor:pointer;font:23px Georgia;color:#903426}
+.page-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.page-header h1{margin:14px 0}
+.header-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto}
+#identity{font-size:13px;font-weight:500;overflow-wrap:anywhere}
+#scanToggle{background:#405b45;border-color:#405b45;color:white}
+.scanner{margin-bottom:14px}.scanner h2{margin-bottom:6px}
+#authStatus:empty{display:none}
+@media(max-width:600px){#identity{flex-basis:100%;text-align:right}.header-actions{gap:6px}}
 .scan-inputs,.scan-review{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
 .scanner .hint{margin-top:8px}.scanner textarea{min-height:100px}.scanner [role=status]{margin:10px 0}
 @media(max-width:690px){.scan-review{grid-template-columns:1fr}}
 </style>
-<main><a href="./">← Kulas Family Cookbook</a><h1>Add Recipe</h1>
-<div class=card><form id=login><label>Email<input name=email type=email autocomplete=username required></label><label>Password<input name=password type=password autocomplete=current-password required></label><button type=submit>Sign in</button><a href="admin.html">Set or reset password</a></form>
-<div class=account id=account hidden><strong id=identity></strong><button type=button id=logout>Sign out</button></div>
+<main><header class="page-header">
+<div><a href="./">← Kulas Family Cookbook</a><h1>Add Recipe</h1></div>
+<div class="header-actions" id=account hidden>
+<span id=identity></span>
+<button type=button id=scanToggle aria-controls=scanner aria-expanded=false>Scan a recipe card</button>
+<button type=button id=logout>Sign out</button>
+</div>
+</header>
+<div class=card id=authCard><form id=login><label>Email<input name=email type=email autocomplete=username required></label><label>Password<input name=password type=password autocomplete=current-password required></label><button type=submit>Sign in</button><a href="admin.html">Set or reset password</a></form>
 <p id=authStatus role=status></p></div>
 <form id=recipeForm hidden>
-<details class="card scanner" id=scanner><summary>Scan a recipe card</summary>
+<section class="card scanner" id=scanner aria-labelledby=scannerHeading hidden><h2 id=scannerHeading>Scan a recipe card</h2>
 <p class=hint>Use a clear photo of an English recipe card. Check the quantities and steps against the original before submitting.</p>
 <div class=scan-inputs>
 <label>Upload a recipe card<input type=file id=cardFile accept="image/*"></label>
@@ -45,7 +58,7 @@ button{font:inherit;padding:9px 14px;border:1px solid #cfc5b2;border-radius:7px;
 <label>Extracted text<textarea id=scanRaw rows=5 readonly></textarea></label></details>
 <button type=button id=applyScan>Add reviewed text to recipe</button>
 </div>
-</details>
+</section>
 <div class="card top">
 <label>Recipe name<input name=title maxlength=120 required></label>
 <label>Display name<input name=contributor maxlength=80 required></label>
@@ -191,6 +204,12 @@ function splitRecipeCard(text){
 }
 let cardFile=null,scanVersion=0,ocrLibrary
 const scanButton=$('scanCard'),scanStatus=$('scanStatus')
+const scanToggle=$('scanToggle'),scanner=$('scanner')
+scanToggle.onclick=()=>{
+ scanner.hidden=!scanner.hidden
+ scanToggle.setAttribute('aria-expanded',String(!scanner.hidden))
+ if(!scanner.hidden)$('cardFile').focus()
+}
 const cardInputs=[$('cardFile'),$('cardCamera')]
 function loadOCR(){
  if(!ocrLibrary)ocrLibrary=new Promise((resolve,reject)=>{
@@ -220,6 +239,7 @@ for(const input of cardInputs)input.onchange=()=>{
 }
 form.addEventListener('reset',()=>{
  scanVersion++;cardFile=null;scanButton.disabled=true
+ scanner.hidden=true;scanToggle.setAttribute('aria-expanded','false')
  for(const input of cardInputs)input.value=''
  clearScanReview();scanStatus.textContent=''
 })
@@ -297,7 +317,7 @@ async function openForm(email){
  send.textContent=owner?'Send for review':'Publish recipe'
  $('publishHint').textContent=owner?'This recipe will go to the review queue.':'Your recipe and photo will appear in your public cookbook.'
  $('identity').textContent=email
- login.reset();login.hidden=true;$('account').hidden=false;form.hidden=false
+ login.reset();$('authCard').hidden=true;$('account').hidden=false;form.hidden=false
  $('authStatus').textContent=''
 }
 login.onsubmit=async event=>{
@@ -320,7 +340,7 @@ $('logout').onclick=()=>{
  }
  request('/auth/v1/logout?scope=local',{},true).catch(()=>{})
  token=null;owner=false;form.reset();form.hidden=true;$('feedback').textContent=''
- login.hidden=false;$('account').hidden=true;login.elements.email.focus()
+ $('authCard').hidden=false;$('account').hidden=true;login.elements.email.focus()
 }
 let photoFile=null,photoURL=null
 function clearPhoto(){
