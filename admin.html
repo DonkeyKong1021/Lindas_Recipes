@@ -2,6 +2,7 @@
 <title>Recipe review · Kulas Family Cookbook</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#faf6ec;color:#303527;font:16px/1.5 system-ui;border-top:12px solid #943729}main{width:min(94%,1020px);margin:32px auto}header,nav,section{display:flex;flex-wrap:wrap;gap:10px;align-items:center}header{justify-content:space-between}a{color:#405b45}h1,h2{font:normal clamp(32px,5vw,52px) Georgia;color:#913426;margin:20px 0}h2{font-size:28px;margin-top:0}form,aside{background:#fffef9;border:1px solid #ded6c4;padding:clamp(16px,3vw,30px);border-radius:12px}#login{max-width:530px;margin:36px auto}button,input,textarea,select{font:inherit;color:inherit;border:1px solid #cfc8b9;padding:10px;border-radius:7px;background:white}input,textarea,select{width:100%;margin:4px 0 14px}textarea{resize:vertical}button{cursor:pointer}button:hover{border-color:#405b45}button:disabled{opacity:.55;cursor:wait}.primary,[aria-pressed=true]{background:#405b45;color:white}.danger{color:#943729}article{display:grid;grid-template-columns:32% 1fr;gap:16px;align-items:start;margin-top:16px}aside{padding:10px;max-height:65vh;overflow:auto}aside button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;margin:3px 0;border-color:transparent}small{display:block}img{max-width:100%;max-height:320px}input[type=checkbox]{width:auto}#notice{color:#803122}label{display:block}#edit{min-width:0}section{position:sticky;bottom:0;background:#fffef9;padding:12px 0} [hidden]{display:none!important}@media(max-width:690px){article{display:block}aside{max-height:180px;margin-bottom:16px}}
+#secret button{margin:3px 0}#secret{overflow-wrap:anywhere}#secret input{min-width:0}
 </style>
 <main><header><a href="./">← Kulas Family Cookbook</a><button id=logout hidden>Sign out</button></header><h1>Recipe review</h1>
 <p id=notice role=status></p>
@@ -24,9 +25,9 @@ summary{cursor:pointer;font:24px Georgia;color:#913426}
 #directory,#secret,aside{overflow-wrap:anywhere}
 </style>
 <div hidden id=panel><details id=family><summary>Manage family sections</summary>
-<p>Choose a public section name. Share its private sign-in code with one person. Anyone with the code can submit to that section for your approval.</p>
+<p>Create a section to get a private sign-in link. Send it directly to one person. Anyone with the link can submit recipes to that section for your approval. Section names and approved recipes are public.</p>
 <form id=createBook><label>Section name<input id=labelText placeholder="Sam’s Cookbook" required maxlength=60></label><button class=primary>Create section</button></form>
-<div hidden id=secret><strong id=issued></strong><p>Copy this code now. You can replace it later, but you can’t view it again.</p><input aria-label="Private sign-in code" readonly id=invite><button id=copyCode>Copy code</button> <button id=done>Hide code</button></div>
+<div hidden id=secret><strong id=issued></strong><p>Copy this link now and paste it into a private message. It stays valid until you replace it or disable access. You can’t retrieve it after closing this panel.</p><input aria-label="Private sign-in link" readonly id=invite><button class=primary id=copyCode>Copy sign-in link</button> <button hidden id=share>Share link</button> <button id=done>Done</button></div>
 <p role=status id=familyStatus></p><div id=directory></div></details><nav id=tabs></nav>
 <article><aside id=list></aside>
 <form id=edit hidden>
@@ -50,9 +51,14 @@ history.replaceState(null,'',location.pathname);hash=null
 let state='pending',selected=null,dirty=false,busy=false,rows=[],timer
 const say=s=>notice.textContent=s
 let sections=[]
-function clearCode(){$('invite').value='';$('secret').hidden=true;$('copyCode').textContent='Copy code'}
+function clearCode(){$('invite').value='';$('secret').hidden=true;$('copyCode').textContent='Copy sign-in link'}
 $('done').onclick=clearCode
-$('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText($('invite').value);$('copyCode').textContent='Copied'}catch{$('invite').select()}}
+$('share').hidden=!navigator.share
+$('share').onclick=async()=>{
+ try{await navigator.share({title:'Kulas Family Cookbook',text:'Your private cookbook sign-in link. Please keep it private.',url:$('invite').value})}
+ catch(e){if(e.name!=='AbortError')$('familyStatus').textContent='Use Copy sign-in link instead.'}
+}
+$('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText($('invite').value);$('copyCode').textContent='Copied'}catch{$('invite').select();$('familyStatus').textContent='Copy the selected link manually.'}}
 $('family').ontoggle=()=>{if(!$('family').open)clearCode()}
 const guest='00000000-0000-4000-8000-000000000002',original='00000000-0000-4000-8000-000000000001'
 function bookLabel(row){
@@ -61,15 +67,15 @@ function bookLabel(row){
 }
 async function manage(action,book=null,title=null){
  let status=$('familyStatus')
- if(action!=='list'&&!$('secret').hidden&&!confirm('Have you saved the current code? It will be hidden.'))return
- if(book&&action!=='rename'&&!confirm('Change access for '+book.label+'? Any previous code will stop working.'))return
+ if(action!=='list'&&!$('secret').hidden&&!confirm('Have you saved the current link? It will be hidden.'))return
+ if(book&&action!=='rename'&&!confirm('Change access for '+book.label+'? Any previous code and link will stop working.'))return
  $('family').inert=true;status.textContent=''
  try{
  if(action!=='list'){
  const result=await api('/rest/v1/rpc/family_manage','POST',{action,book:book?.id||null,title})
  if(!token)return
  clearCode();$('createBook').reset()
- if(result.code){$('invite').value=result.code;$('issued').textContent='Private code for '+(title||book.label);$('secret').hidden=false}
+ if(result.code){$('invite').value=new URL('./#family='+encodeURIComponent(result.code),callback).href;$('issued').textContent='Private link for '+(title||book.label);$('secret').hidden=false}
  else status.textContent=action==='disable'?'Sign-in disabled. Published recipes are unchanged.':'Section renamed.'
  }
  let entries=await api('/rest/v1/rpc/family_manage','POST',{action:'list'})
@@ -80,7 +86,7 @@ async function manage(action,book=null,title=null){
  let el=document.createElement('div'),name=document.createElement('strong');name.textContent=b.label;el.append(name)
  function button(label,fn){let btn=document.createElement('button');btn.textContent=label;btn.onclick=fn;el.append(btn)}
  if(b.id!==original)button('Rename',()=>{let title=prompt('Public section name',b.label)?.trim();if(title)manage('rename',b,title)})
- button(b.enabled?'Replace code':'Create code',()=>manage('replace',b))
+ button(b.enabled?'Replace link':'Create link',()=>manage('replace',b))
  if(b.enabled)button('Disable access',()=>manage('disable',b))
  $('directory').append(el)
  }
