@@ -90,7 +90,7 @@ $('family').ontoggle=()=>{if(!$('family').open)clearCode()}
 const guest='00000000-0000-4000-8000-000000000002',original='00000000-0000-4000-8000-000000000001'
 function bookLabel(row){
  const ref=Array.isArray(row.family_entries)?row.family_entries[0]:row.family_entries
- return sections.find(b=>b.id===(ref?.book_id||guest))?.label||'Family contributions'
+ return sections.find(b=>b.id===(ref?.book_id||guest))?.label||'Archived or unassigned section'
 }
 async function manage(action,book=null,title=null){
  let status=$('familyStatus')
@@ -106,8 +106,9 @@ async function manage(action,book=null,title=null){
  else status.textContent=action==='disable'?'Sign-in disabled. Published recipes are unchanged.':'Section renamed.'
  }
  let entries=await api('/rest/v1/rpc/family_manage','POST',{action:'list'})
+ const activeIds=new Set((await api('/rest/v1/family_books?select=id')).map(book=>book.id))
  if(!token)return
- sections=entries;refreshBooks();$('directory').replaceChildren()
+ sections=entries.filter(book=>activeIds.has(book.id));refreshBooks();$('directory').replaceChildren()
  for(let b of sections){
  if(b.id===guest)continue
  let el=document.createElement('div'),name=document.createElement('strong');name.textContent=b.label;el.append(name)
