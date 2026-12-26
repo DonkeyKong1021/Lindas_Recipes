@@ -18,12 +18,34 @@ button{font:inherit;padding:9px 14px;border:1px solid #cfc5b2;border-radius:7px;
 .entry-row button,.entry-tools button{padding:7px 10px;font-size:14px}
 .entry-tools details{margin-top:10px}.entry-tools summary{cursor:pointer;color:#405b45;width:fit-content}
 .entry-tools textarea{margin:8px 0;min-height:76px}
+.scanner{margin-bottom:14px}.scanner summary{cursor:pointer;font:23px Georgia;color:#903426}
+.scan-inputs,.scan-review{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.scanner .hint{margin-top:8px}.scanner textarea{min-height:100px}.scanner [role=status]{margin:10px 0}
+@media(max-width:690px){.scan-review{grid-template-columns:1fr}}
 </style>
 <main><a href="./">← Kulas Family Cookbook</a><h1>Add Recipe</h1>
 <div class=card><form id=login><label>Email<input name=email type=email autocomplete=username required></label><label>Password<input name=password type=password autocomplete=current-password required></label><button type=submit>Sign in</button><a href="admin.html">Set or reset password</a></form>
 <div class=account id=account hidden><strong id=identity></strong><button type=button id=logout>Sign out</button></div>
 <p id=authStatus role=status></p></div>
 <form id=recipeForm hidden>
+<details class="card scanner" id=scanner><summary>Scan a recipe card</summary>
+<p class=hint>Use a clear photo of an English recipe card. Check the quantities and steps against the original before submitting.</p>
+<div class=scan-inputs>
+<label>Upload a recipe card<input type=file id=cardFile accept="image/*"></label>
+<label class=cameraLabel>Photograph a recipe card<input type=file id=cardCamera accept="image/*" capture="environment"></label>
+</div>
+<button type=button id=scanCard disabled>Read recipe card</button>
+<p id=scanStatus role=status></p>
+<div id=scanReview hidden>
+<div class=scan-review>
+<label>Review ingredients<textarea id=scanIngredients rows=5 maxlength=4000></textarea></label>
+<label>Review steps<textarea id=scanSteps rows=5 maxlength=8000></textarea></label>
+</div>
+<details><summary>View all text from the card</summary>
+<label>Extracted text<textarea id=scanRaw rows=5 readonly></textarea></label></details>
+<button type=button id=applyScan>Add reviewed text to recipe</button>
+</div>
+</details>
 <div class="card top">
 <label>Recipe name<input name=title maxlength=120 required></label>
 <label>Display name<input name=contributor maxlength=80 required></label>
@@ -121,13 +143,17 @@ function createEditor(section){
   renumber()
   return input
  }
- function appendPasted(){
-  const lines=listLines(bulk.value)
-  if(!lines.length){bulk.focus();return}
+ function appendLines(lines){
   const trailing=inputs().at(-1)
   let last
   if(trailing&&!trailing.value.trim()){trailing.value=lines.shift();last=trailing}
   for(const line of lines)last=addRow(line)
+  return last
+ }
+ function appendPasted(){
+  const lines=listLines(bulk.value)
+  if(!lines.length){bulk.focus();return}
+  const last=appendLines(lines)
   bulk.value='';details.open=false
   last.focus()
  }
@@ -139,10 +165,113 @@ function createEditor(section){
  section.querySelector('[data-action=append]').onclick=appendPasted
  form.addEventListener('reset',reset)
  reset()
- return {name,item,max:Number(max),focus:()=>inputs()[0].focus(),
+ return {name,item,max:Number(max),appendLines,focus:()=>inputs()[0].focus(),
   value:()=>[...inputs().map(input=>input.value.trim()).filter(Boolean),...listLines(bulk.value)].join('\n')}
 }
 const entryEditors=Array.from(document.querySelectorAll('.entry-editor'),createEditor)
+
+function splitRecipeCard(text){
+ const result={ingredients:[],steps:[]}
+ let current=null
+ const heading=/^(ingredients?|directions?|instructions?|method|steps|preparation)\s*(?:[:–—]\s*(.*))?$/i
+ const quantity=/^(?:[-•*]\s*)?(?:\d|[¼½¾⅓⅔⅛⅜⅝⅞])/
+ const instruction=/^(?:(?:step\s*\d+|\d+)[.):\-]?\s+)?(?:add|bake|beat|blend|boil|bring|chill|combine|cook|cover|cut|drain|fold|heat|let|melt|mix|place|pour|preheat|reduce|remove|serve|sift|simmer|stir|whisk)\b/i
+ for(const line of listLines(text)){
+  const match=line.match(heading)
+  if(match){
+   current=/^ingredients?/i.test(match[1])?'ingredients':'steps'
+   if(match[2])result[current].push(match[2])
+   continue
+  }
+  if(instruction.test(line)&&current!=='steps')current='steps'
+  if(!current&&quantity.test(line))current='ingredients'
+  if(current)result[current].push(line)
+ }
+ return result
+}
+let cardFile=null,scanVersion=0,ocrLibrary
+const scanButton=$('scanCard'),scanStatus=$('scanStatus')
+const cardInputs=[$('cardFile'),$('cardCamera')]
+function loadOCR(){
+ if(!ocrLibrary)ocrLibrary=new Promise((resolve,reject)=>{
+  const script=document.createElement('script')
+  script.src='https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js'
+  script.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(Error('OCR unavailable'))
+  script.onerror=()=>reject(Error('OCR unavailable'))
+  document.head.append(script)
+ }).catch(error=>{ocrLibrary=null;throw error})
+ return ocrLibrary
+}
+function clearScanReview(){
+ $('scanReview').hidden=true
+ for(const id of ['scanIngredients','scanSteps','scanRaw'])$(id).value=''
+}
+for(const input of cardInputs)input.onchange=()=>{
+ if(!input.files[0])return
+ for(const other of cardInputs)if(other!==input)other.value=''
+ scanVersion++
+ cardFile=input.files[0]
+ clearScanReview()
+ if(cardFile.size>15000000){
+  input.value='';cardFile=null
+  scanStatus.textContent='Choose a recipe card image under 15 MB.'
+ }else scanStatus.textContent='Ready to read '+cardFile.name+'.'
+ scanButton.disabled=!cardFile
+}
+form.addEventListener('reset',()=>{
+ scanVersion++;cardFile=null;scanButton.disabled=true
+ for(const input of cardInputs)input.value=''
+ clearScanReview();scanStatus.textContent=''
+})
+scanButton.onclick=async()=>{
+ if(!cardFile||scanButton.disabled)return
+ const file=cardFile,version=++scanVersion
+ scanButton.disabled=true;clearScanReview();scanStatus.textContent='Loading the recipe card scanner…'
+ let worker,bitmap
+ try{
+  const tesseract=await loadOCR()
+  if(version!==scanVersion)return
+  bitmap=await createImageBitmap(file)
+  const canvas=document.createElement('canvas'),scale=Math.min(1,2200/Math.max(bitmap.width,bitmap.height))
+  canvas.width=Math.max(1,Math.round(bitmap.width*scale))
+  canvas.height=Math.max(1,Math.round(bitmap.height*scale))
+  const context=canvas.getContext('2d',{alpha:false})
+  context.fillStyle='white';context.fillRect(0,0,canvas.width,canvas.height)
+  context.drawImage(bitmap,0,0,canvas.width,canvas.height)
+  worker=await tesseract.createWorker('eng',1,{logger:({status,progress})=>{
+   if(version===scanVersion&&status==='recognizing text')scanStatus.textContent='Reading recipe card… '+Math.round(progress*100)+'%'
+  }})
+  if(version!==scanVersion)return
+  const result=await worker.recognize(canvas)
+  if(version!==scanVersion)return
+  const text=result.data.text.trim()
+  if(!text){scanStatus.textContent='No text found. Try a closer photo with better lighting.';return}
+  const parsed=splitRecipeCard(text)
+  $('scanRaw').value=text
+  $('scanIngredients').value=parsed.ingredients.join('\n')
+  $('scanSteps').value=parsed.steps.join('\n')
+  $('scanReview').hidden=false
+  scanStatus.textContent=parsed.ingredients.length||parsed.steps.length?'Check the extracted text, then add it to your draft.':'Open the extracted text and copy the ingredients and steps into the review fields.'
+ }catch{
+  if(version===scanVersion)scanStatus.textContent='Couldn’t read this image. Check your connection or try a clear JPEG or PNG photo.'
+ }finally{
+  bitmap?.close()
+  if(worker)await worker.terminate().catch(()=>{})
+  if(version===scanVersion)scanButton.disabled=!cardFile
+ }
+}
+$('applyScan').onclick=()=>{
+ const lines=[listLines($('scanIngredients').value),listLines($('scanSteps').value)]
+ if(!lines.some(list=>list.length)){scanStatus.textContent='Enter an ingredient or step to add.';return}
+ for(const [index,editor] of entryEditors.entries()){
+  if([editor.value(),...lines[index]].filter(Boolean).join('\n').length>editor.max){
+   scanStatus.textContent='The '+editor.name+' exceed the recipe limit. Shorten the text before adding it.';return
+  }
+ }
+ for(const [index,editor] of entryEditors.entries())if(lines[index].length)editor.appendLines(lines[index])
+ clearScanReview()
+ scanStatus.textContent='Added to your draft. You can edit the ingredients and steps below.'
+}
 
 const base='https://jiizgukpsfwjkunvpapm.supabase.co'
 const key='sb_publishable_4DF739iX3k7_tqcweEbWCg_tEddZ9GM'
@@ -184,7 +313,7 @@ login.onsubmit=async event=>{
 }
 $('logout').onclick=()=>{
  if(send.disabled)return
- if([...new FormData(form)].some(([k,v])=>k!=='category'&&v)||entryEditors.some(editor=>editor.value())||photoFile){
+ if([...new FormData(form)].some(([k,v])=>k!=='category'&&v)||entryEditors.some(editor=>editor.value())||photoFile||cardFile){
   if(!confirm('Discard this draft and sign out?'))return
  }
  request('/auth/v1/logout?scope=local',{},true).catch(()=>{})
