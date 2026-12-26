@@ -59,7 +59,7 @@ header{gap:18px}h1{font-size:clamp(29px,4.3vw,54px)}#total{white-space:nowrap}
 @media print{#shelf{display:none}}
 </style>
 <dialog id=signinBox aria-labelledby=familyTitle><section><h2 id=familyTitle>Family sign-in</h2><button id=cancelLogin>Close</button></section>
-<form id=memberForm><p>Open your private invitation link, or paste your link or section code below. You’ll stay signed in until you reload or sign out.</p>
+<p><a style="color:#405b45" href="admin.html">Sign in with email and password</a></p><form id=memberForm><p>Open your private invitation link, or paste your link or section code below. You’ll stay signed in until you reload or sign out.</p>
 <label>Link or section code<input id=pass type=password autofocus enterkeyhint=go required maxlength=512 autocomplete=off></label><button type=submit>Sign in</button><p id=loginResult role=status></p></form></dialog>
 <main><div id=shelf><small>Cookbook</small><select id=book aria-label="Cookbook section"><option value="">All family recipes</option></select><button id=member>Family sign-in</button><span id=who></span></div><nav aria-label="Browse recipes">
 <div><small>Category</small><select id=category aria-label="Category"><option value="">All categories</option></select></div>
