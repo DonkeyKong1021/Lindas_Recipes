@@ -27,7 +27,7 @@ article{flex:1;min-width:0;background:#fffef9;padding:clamp(20px,4vw,54px);borde
 <path d="M7 42H103V50H7Z" fill="#fff5dd" stroke="#873329"/><path d="M22 59Q30 68 38 59T54 59T70 59T86 59" stroke="#ffdfba"/></svg>
 <h1>Kulas Family Cookbook</h1><small id=total>Loading recipes…</small></header>
 <style>
-#contribute{background:#405b45;color:white;margin-left:auto;white-space:nowrap}
+#contribute{background:#405b45;color:white;margin-left:auto;white-space:nowrap;padding:11px 18px;border-radius:7px;text-decoration:none;font:16px system-ui}
 dialog{width:min(580px,94vw);border:1px solid #ded6c4;border-radius:12px;background:#fffdf7;color:inherit;padding:24px;max-height:92dvh}
 dialog::backdrop{background:#20291fc4}dialog h2{font-size:34px}dialog label{display:block;border:0;margin:0;font:15px system-ui}dialog label input,dialog select,textarea{display:block;width:100%;height:auto;font:16px system-ui;margin:5px 0;padding:9px;border:1px solid #cdc4b3;border-radius:6px;background:white;color:inherit}textarea{resize:vertical}dialog p,#sync{font:15px/1.45 system-ui}dialog button[type=submit]{background:#923a2d;color:white}#photoView{max-width:100%;max-height:400px;border-radius:8px;margin-top:14px}#sync{width:min(1180px,93%);margin:0 auto 14px}#sync:empty{display:none}
 @media(max-width:760px){#contribute{margin-left:0;margin-right:auto}}
@@ -41,41 +41,18 @@ dialog::backdrop{background:#20291fc4}dialog h2{font-size:34px}dialog label{disp
 #photoPreview{max-width:100%;max-height:220px;border-radius:6px}
 @media(pointer:fine) and (min-width:761px){.cameraLabel{display:none!important}}
 </style><p id=sync role=status></p>
-<dialog id=modal aria-labelledby=formTitle>
-<section><h2 id=formTitle>Add a recipe</h2><button id=closeForm>Close</button></section>
-<form id=recipeForm><strong id=destination></strong>
-<fieldset id=authFields><legend>Family account</legend><p>Sign in to submit to your assigned section.</p>
-<label>Email<input id=submitEmail type=email autocomplete=username required></label>
-<label>Password<input id=submitPassword type=password autocomplete=current-password required></label>
-<p><a href="admin.html">Set or reset your password</a></p></fieldset>
-<p>The Kulas Family Cookbook is public. After review, your display name, recipe, notes and photo may appear here. Please leave out private details.</p>
-<label>Recipe name<input name=title required maxlength=120></label>
-<label>Your display name<input name=contributor required maxlength=80></label>
-<label>Category<select name=category id=kind></select></label>
-<label>Ingredients · one per line<textarea name=ingredients required maxlength=4000 rows=4></textarea></label>
-<label>Directions<textarea name=directions required maxlength=8000 rows=5></textarea></label>
-<label>Family memory (optional)<textarea name=memory maxlength=1200 rows=2></textarea></label>
-<fieldset class=photoFields><legend>Dish photo (optional)</legend>
-<label>Upload an image<input type=file id=picture accept="image/jpeg,image/png,image/webp"></label>
-<label class=cameraLabel>Take a photo<input type=file id=camera accept="image/*" capture="environment"></label>
-<img id=photoPreview hidden alt="Selected dish photo"><button type=button id=clearPhoto hidden>Remove photo</button></fieldset>
-<button type=submit>Send for review</button>
-</form><p role=status id=feedback></p></dialog>
 <style>
 header{gap:18px}h1{font-size:clamp(29px,4.3vw,54px)}#total{white-space:nowrap}
 #shelf{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:4px 0 17px}
 #shelf select{width:auto;max-width:100%;font:20px Georgia;color:#853526}
-#member{margin-left:auto;color:#38533f}#who{font:15px system-ui;overflow-wrap:anywhere}
+
 #destination{display:block;padding:12px;background:#edf1e7;color:#314c39;border-radius:6px;font:16px system-ui;margin-bottom:12px}
 #tag{overflow-wrap:anywhere}#memberForm input{margin:10px 0 18px}
 @media(max-width:1060px){#total{display:none}}
 @media(max-width:760px){#shelf{gap:10px}#shelf select{width:100%}#shelf small{display:none}#member{margin:0}header{gap:12px}h1{font-size:clamp(24px,6vw,36px)}}
 @media print{#shelf{display:none}}
 </style>
-<dialog id=signinBox aria-labelledby=familyTitle><section><h2 id=familyTitle>Family sign-in</h2><button id=cancelLogin>Close</button></section>
-<p><a style="color:#405b45" href="admin.html">Sign in with email and password</a></p><form id=memberForm><p>Open your private invitation link, or paste your link or section code below. You’ll stay signed in until you reload or sign out.</p>
-<label>Link or section code<input id=pass type=password autofocus enterkeyhint=go required maxlength=512 autocomplete=off></label><button type=submit>Sign in</button><p id=loginResult role=status></p></form></dialog>
-<main><div id=shelf><small>Cookbook</small><select id=book aria-label="Cookbook section"><option value="">All family recipes</option></select><button id=contribute>Add Recipe</button><span id=who></span></div><nav aria-label="Browse recipes">
+<main><div id=shelf><small>Cookbook</small><select id=book aria-label="Cookbook section"><option value="">All family recipes</option></select><a id=contribute href="add-recipe.html">Add Recipe</a></div><nav aria-label="Browse recipes">
 <div><small>Category</small><select id=category aria-label="Category"><option value="">All categories</option></select></div>
 <div><span id=count aria-live=polite></span><small>Recipe</small><select id=list aria-label="Recipe"></select></div>
 <div><small>Search</small><input type=search id=q placeholder="Name or ingredient" aria-label="Search recipes or ingredients"></div>
@@ -128,93 +105,8 @@ $('prev').onclick=()=>show(results[results.indexOf(current)-1],true)
 $('next').onclick=()=>show(results[results.indexOf(current)+1],true)
 $('q').oninput=$('category').onchange=filter
 const endpoint='https://jiizgukpsfwjkunvpapm.supabase.co/rest/v1/cookbook_recipes',headers={apikey:'sb_publishable_4DF739iX3k7_tqcweEbWCg_tEddZ9GM'}
-const form=$('recipeForm'),modal=$('modal'),send=form.querySelector('button[type=submit]')
-let photoFile=null,photoURL=null
-function clearPhoto(){
- photoFile=null
- if(photoURL)URL.revokeObjectURL(photoURL)
- photoURL=null;$('picture').value=$('camera').value=''
- $('photoPreview').removeAttribute('src');$('photoPreview').hidden=$('clearPhoto').hidden=true
-}
-for(let id of ['picture','camera'])$(id).onchange=()=>{
- let file=$(id).files[0];if(!file)return
- if(file.size>10000000){clearPhoto();alert('Choose an image under 10 MB.');return}
- if(photoURL)URL.revokeObjectURL(photoURL)
- photoFile=file;photoURL=URL.createObjectURL(file)
- $(id==='picture'?'camera':'picture').value=''
- $('photoPreview').src=photoURL;$('photoPreview').hidden=$('clearPhoto').hidden=false
-}
-$('clearPhoto').onclick=clearPhoto
-form.addEventListener('reset',clearPhoto)
-
-for(const opt of Array.from($('category').options).slice(1,-1))$('kind').append(opt.cloneNode(true))
-const rest=endpoint.slice(0,endpoint.lastIndexOf('/')),memberUrl=rest+'/rpc/family_contribute'
-let member=null
-function leave(){member=null;form.reset();modal.close()}
-$('contribute').onclick=()=>{
- $('destination').textContent=member?'Submitting to '+member.label:'Add your recipe details below.'
- $('authFields').hidden=!!member
- for(let el of $('authFields').querySelectorAll('input'))el.required=!member
- if(form.hidden){form.hidden=false;$('feedback').textContent=''}
- modal.showModal()
-}
-$('cancelLogin').onclick=()=>$('signinBox').close()
-$('signinBox').onclose=()=>$('pass').value=''
-$('memberForm').onsubmit=async e=>{
- e.preventDefault()
- let pass=$('pass').value.trim(),btn=e.target.querySelector('button')
- if(pass.includes('#'))pass=new URLSearchParams(pass.split('#')[1]).get('family')||''
- if(!/^[a-f0-9]{64}$/i.test(pass)){$('loginResult').textContent='Paste the complete private link or 64-character section code.';return}
- pass=pass.toLowerCase()
- btn.disabled=true
- try{
- let res=await fetch(memberUrl,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({pass}),signal:AbortSignal.timeout(15000)})
- if(!res.ok)throw Error()
- let info=await res.json()
- if(!$('signinBox').open)return
- member={...info,pass};register(info.id,info.label);book.value=info.id;book.onchange()
- $('signinBox').close()
- $('contribute').click()
- }catch{$('loginResult').textContent='Could not sign in. Check your connection or ask the owner for a replacement link.'}finally{btn.disabled=false}
-}
-window.addEventListener('pagehide',leave)
-$('closeForm').onclick=()=>modal.close()
-async function compress(file){
- if(!file)return null
- if(file.size>10000000)throw Error()
- const bitmap=await createImageBitmap(file),canvas=document.createElement('canvas')
- try{for(let edge of [960,720,480,320]){
- let s=Math.min(1,edge/Math.max(bitmap.width,bitmap.height))
- canvas.width=Math.max(1,Math.round(bitmap.width*s));canvas.height=Math.max(1,Math.round(bitmap.height*s))
- canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height)
- let url=canvas.toDataURL('image/jpeg',.76)
- if(url.length<=150000)return url
- }}finally{bitmap.close()}
- throw Error()
-}
-form.onsubmit=async event=>{
- event.preventDefault()
- if(send.disabled)return
- let fields=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]))
- let msg=$('feedback')
- if(Object.entries(fields).some(([k,v])=>k!=='memory'&&!v)){msg.textContent='Please complete the required fields.';return}
- send.disabled=true;msg.textContent='Preparing recipe…'
- try{
- try{fields.photo=await compress(photoFile)}catch{msg.textContent='Please choose a smaller JPEG, PNG or WebP photo, or remove it.';return}
- msg.textContent='Sending…'
- let url=memberUrl,h={...headers,'Content-Type':'application/json',Prefer:'return=minimal'},payload={pass:member?.pass,recipe:fields}
- if(!member){
- const auth=await fetch('https://jiizgukpsfwjkunvpapm.supabase.co/auth/v1/token?grant_type=password',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({email:$('submitEmail').value.trim(),password:$('submitPassword').value}),signal:AbortSignal.timeout(15000)})
- if(!auth.ok)throw Error('Sign-in failed')
- const session=await auth.json()
- url=rest+'/rpc/cookbook_member';h.Authorization='Bearer '+session.access_token;payload={recipe:fields}
- }
- const res=await fetch(url,{method:'POST',headers:h,body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)})
- if(!res.ok)throw Error()
- form.reset();form.hidden=true;msg.textContent='Thank you! Your recipe is waiting for approval.'
- }catch{msg.textContent='We couldn’t confirm delivery. Your recipe is still in the form. Check your sign-in details and ensure the owner has invited your email.'}
- finally{send.disabled=false}
-}
+const rest=endpoint.slice(0,endpoint.lastIndexOf('/'))
+if(location.hash.startsWith('#family='))location.replace('add-recipe.html'+location.hash)
 const splitLines=s=>s.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
 async function loadApproved(){
  $('sync').textContent='Loading recipes…'
@@ -244,16 +136,5 @@ async function loadApproved(){
  add($('sync'),'button','Try again').onclick=loadApproved
  }
 }
-function openInvitation(){
- const params=new URLSearchParams(location.hash.slice(1))
- if(!params.has('family'))return
- history.replaceState(null,'',location.pathname+location.search)
- if(member||modal.open||$('signinBox').open)return
- $('signinBox').showModal()
- $('pass').value=params.get('family')
- if($('pass').value)$('memberForm').requestSubmit()
-}
-window.addEventListener('hashchange',openInvitation)
-openInvitation()
 loadApproved()
 </script></html>
