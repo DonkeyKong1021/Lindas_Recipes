@@ -32,7 +32,7 @@ summary{cursor:pointer;font:24px Georgia;color:#913426}
 #directory,#secret,aside{overflow-wrap:anywhere}
 </style>
 <div hidden id=memberArea><form id=recipeForm><strong id=destination></strong>
-<p>The Kulas Family Cookbook is public. After review, your display name, recipe, notes and photo may appear here. Please leave out private details.</p>
+<p>The Kulas Family Cookbook is public. Your display name, recipe, notes and photo will appear when you publish. Please leave out private details.</p>
 <label>Recipe name<input name=title required maxlength=120></label>
 <label>Your display name<input name=contributor required maxlength=80></label>
 <label>Category<select name=category id=kind></select></label>
@@ -43,11 +43,11 @@ summary{cursor:pointer;font:24px Georgia;color:#913426}
 <label>Upload an image<input type=file id=picture accept="image/jpeg,image/png,image/webp"></label>
 <label class=cameraLabel>Take a photo<input type=file id=camera accept="image/*" capture="environment"></label>
 <img id=photoPreview hidden alt="Selected dish photo"><button type=button id=clearPhoto hidden>Remove photo</button></fieldset>
-<button type=submit>Send for review</button>
+<button type=submit>Publish recipe</button>
 </form><p role=status id=feedback></p></div>
 <style>#people div{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid #ded6c4;padding:14px 0}#people strong{margin-right:auto;overflow-wrap:anywhere}#people small{font-weight:400}#memberArea{max-width:680px;margin:auto}#memberArea button{background:#405b45;color:white}#inviteStatus{color:#803122}</style>
 <div hidden id=panel><details hidden id=users><summary>Add user &amp; manage members</summary>
-<p>Invite one person by email. They choose their own password and can submit recipes only to their assigned section.</p>
+<p>Invite one person by email. They choose their own password and can publish recipes to their assigned section.</p>
 <form id=addUser><label>Email address<input id=recipient type=email maxlength=254 required autocomplete=off></label>
 <label>Cookbook section<select id=sectionSelect></select></label>
 <label id=newBook>Public section name<input id=bookName required maxlength=60 placeholder="Sam’s Cookbook"></label>
@@ -290,7 +290,7 @@ for(let opt of edit.elements.category.options)$('kind').add(opt.cloneNode(true))
 function showMember(){
  $('addRecipeLink').hidden=false
  $('memberArea').hidden=false;$('pageTitle').textContent=member.label
- $('destination').textContent='Your recipe will go to the cookbook owner for approval.'
+ $('destination').textContent='Your recipe will appear in your cookbook when you publish.'
  say('')
 }
 async function compress(file){
@@ -317,7 +317,7 @@ form.onsubmit=async event=>{
  try{fields.photo=await compress(photoFile)}catch{msg.textContent='Please choose a smaller JPEG, PNG or WebP photo, or remove it.';return}
  msg.textContent='Sending…'
  await api(memberPath,'POST',{recipe:fields})
- form.reset();msg.textContent='Thank you! Your recipe is waiting for approval.'
+ form.reset();msg.textContent='Recipe published in your cookbook.'
  }catch{msg.textContent='We couldn’t confirm delivery. Your recipe is still in the form. Check your connection and sign-in status.'}
  finally{send.disabled=false}
 }
