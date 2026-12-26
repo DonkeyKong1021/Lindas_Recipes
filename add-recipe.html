@@ -29,17 +29,27 @@ button{font:inherit;padding:9px 14px;border:1px solid #cfc5b2;border-radius:7px;
 .scan-inputs,.scan-review{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
 .scanner .hint{margin-top:8px}.scanner textarea{min-height:100px}.scanner [role=status]{margin:10px 0}
 @media(max-width:690px){.scan-review{grid-template-columns:1fr}}
+.manage-toolbar,.recipe-row,.manage-pages{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.manage-toolbar{justify-content:space-between}.recipe-row{padding:10px 0;border-bottom:1px solid #ded6c4}
+.recipe-row strong{flex:1;min-width:140px}.manage-pages{margin-top:14px}.delete-recipe{color:#903426}
+#existingPhoto img{display:block;max-width:100%;max-height:120px;margin:8px 0}
+#existingPhoto input{width:auto;display:inline}
 </style>
 <main><header class="page-header">
 <div><a href="./">← Kulas Family Cookbook</a><h1>Add Recipe</h1></div>
 <div class="header-actions" id=account hidden>
 <span id=identity></span>
 <button type=button id=scanToggle aria-controls=scanner aria-expanded=false>Scan a recipe card</button>
+<button type=button id=manageRecipes hidden>Manage recipes</button>
 <button type=button id=logout>Sign out</button>
 </div>
 </header>
 <div class=card id=authCard><form id=login><label>Email<input name=email type=email autocomplete=username required></label><label>Password<input name=password type=password autocomplete=current-password required></label><button type=submit>Sign in</button><a href="admin.html">Set or reset password</a></form>
 <p id=authStatus role=status></p></div>
+<section class=card id=recipeManager hidden aria-labelledby=managerHeading>
+<div class=manage-toolbar><h2 id=managerHeading>Manage published recipes</h2><button type=button id=backToForm>Back to recipe form</button></div>
+<p role=status id=managerStatus></p><div id=managedList></div>
+<div class=manage-pages><button type=button id=previousRecipes>Previous</button><button type=button id=nextRecipes>Next</button></div></section>
 <form id=recipeForm hidden>
 <section class="card scanner" id=scanner aria-labelledby=scannerHeading hidden><h2 id=scannerHeading>Scan a recipe card</h2>
 <p class=hint>Use a clear photo of an English recipe card. Check the quantities and steps against the original before submitting.</p>
@@ -90,9 +100,10 @@ button{font:inherit;padding:9px 14px;border:1px solid #cfc5b2;border-radius:7px;
 <div class=bottom><section class=card><label>Family memory <span class=hint>(optional)</span><textarea name=memory maxlength=1200 rows=2></textarea></label></section><div class=card><fieldset class=photoFields><legend>Dish photo (optional)</legend>
 <label>Upload an image<input type=file id=picture accept="image/jpeg,image/png,image/webp"></label>
 <label class=cameraLabel>Take a photo<input type=file id=camera accept="image/*" capture="environment"></label>
+<div id=existingPhoto hidden><img id=existingPhotoPreview alt="Current dish photo"><label><input type=checkbox id=removeExistingPhoto> Remove current photo</label></div>
 <img id=photoPreview hidden alt="Selected dish photo"><button type=button id=clearPhoto hidden>Remove photo</button></fieldset>
 </div></div>
-<div class=actions><button type=submit>Send for review</button><small id=publishHint></small><p id=feedback role=status></p></div>
+<div class=actions><button type=submit>Send for review</button><button type=button id=cancelEdit hidden>Cancel edit</button><small id=publishHint></small><p id=feedback role=status></p></div>
 </form></main>
 <script>
 const $=id=>document.getElementById(id)
@@ -297,13 +308,103 @@ const base='https://jiizgukpsfwjkunvpapm.supabase.co'
 const key='sb_publishable_4DF739iX3k7_tqcweEbWCg_tEddZ9GM'
 let token=null,owner=false
 for(let c of ['Breakfast','Soups','Salads','Main fare & sides','Bread','Desserts','Appetizers'])$('kind').add(new Option(c,c))
-async function request(path,body,authorized=false){
+async function request(path,body,authorized=false,method=body?'POST':'GET'){
  const headers={apikey:key,'Content-Type':'application/json'}
  if(authorized)headers.Authorization='Bearer '+token
- const result=await fetch(base+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(20000),cache:'no-store'})
+ if(method==='PATCH')headers.Prefer='return=representation'
+ const result=await fetch(base+path,{method,headers,body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(20000),cache:'no-store'})
  if(!result.ok)throw Error('Request failed')
  return result.status===204?null:result.json()
 }
+const recipePath='/rest/v1/cookbook_recipes'
+const recipeManager=$('recipeManager'),managerStatus=$('managerStatus')
+const pageSize=15
+let memberSection=null,editing=null,pageNumber=0,managerVersion=0
+function draftHasChanges(){
+ return [...new FormData(form)].some(([name,value])=>name!=='category'&&value)||
+  entryEditors.some(editor=>editor.value())||photoFile||cardFile
+}
+function clearEdit(){
+ const section=$('section').value
+ editing=null
+ form.reset();$('section').value=section
+ $('existingPhoto').hidden=true;$('existingPhotoPreview').removeAttribute('src')
+ $('cancelEdit').hidden=true
+ document.querySelector('h1').textContent='Add Recipe'
+ send.textContent=owner?'Send for review':'Publish recipe'
+ $('feedback').textContent=''
+}
+function closeManager(){
+ managerVersion++
+ recipeManager.hidden=true
+ $('managedList').replaceChildren()
+ $('scanToggle').hidden=false
+ form.hidden=false
+}
+function renderRecipeRow(recipe,version){
+ const row=document.createElement('div'),title=document.createElement('strong')
+ const edit=document.createElement('button'),remove=document.createElement('button')
+ row.className='recipe-row';title.textContent=recipe.title
+ edit.type=remove.type='button';edit.textContent='Edit';remove.textContent='Delete';remove.className='delete-recipe'
+ edit.setAttribute('aria-label','Edit '+recipe.title)
+ remove.setAttribute('aria-label','Delete '+recipe.title)
+ edit.onclick=async()=>{
+  if(draftHasChanges()&&!confirm('Discard the current draft and edit '+recipe.title+'?'))return
+  edit.disabled=true
+  try{
+   const matches=await request(recipePath+'?id=eq.'+encodeURIComponent(recipe.id)+'&status=eq.approved&select=title,contributor,category,ingredients,directions,memory,photo',null,true)
+   if(version!==managerVersion)return
+   if(matches.length!==1)throw Error('Recipe unavailable')
+   const data=matches[0]
+   clearEdit();editing=recipe.id
+   for(const field of ['title','contributor','category','memory'])form.elements[field].value=data[field]
+   for(const editor of entryEditors)editor.appendLines(listLines(data[editor.name]))
+   $('existingPhoto').hidden=!data.photo
+   if(data.photo)$('existingPhotoPreview').src=data.photo
+   $('cancelEdit').hidden=false
+   document.querySelector('h1').textContent='Edit Recipe';send.textContent='Save changes'
+   closeManager();form.elements.title.focus()
+  }catch{if(version===managerVersion)managerStatus.textContent='Couldn’t open this recipe. Refresh the list and try again.'}
+  finally{edit.disabled=false}
+ }
+ remove.onclick=async()=>{
+  if(!confirm('Delete “'+recipe.title+'” from your public cookbook? The owner can restore it from the dashboard.'))return
+  remove.disabled=edit.disabled=true
+  try{
+   if(await request('/rest/v1/rpc/cookbook_delete_published_recipe',{recipe:recipe.id},true)!==true)throw Error('Recipe unavailable')
+   if(version===managerVersion)openManager('Recipe deleted from your cookbook.')
+  }catch{if(version===managerVersion)managerStatus.textContent='Couldn’t delete this recipe. Refresh the list and try again.'}
+  finally{remove.disabled=edit.disabled=false}
+ }
+ row.append(title,edit,remove)
+ return row
+}
+async function openManager(message=''){
+ if(!token||!memberSection)return
+ const version=++managerVersion
+ $('scanToggle').hidden=true;form.hidden=true;recipeManager.hidden=false
+ $('managedList').replaceChildren()
+ $('previousRecipes').disabled=$('nextRecipes').disabled=true
+ managerStatus.textContent='Loading recipes…'
+ try{
+  const query=new URLSearchParams({select:'id,title,family_entries!inner(book_id)','family_entries.book_id':'eq.'+memberSection,status:'eq.approved',order:'title.asc,id.asc',limit:pageSize+1,offset:pageNumber*pageSize})
+  const recipes=await request(recipePath+'?'+query,null,true)
+  if(version!==managerVersion)return
+  if(!recipes.length&&pageNumber){pageNumber--;return openManager(message)}
+  managerStatus.textContent=recipes.length?message:'No published recipes in this cookbook.'
+  for(const recipe of recipes.slice(0,pageSize))$('managedList').append(renderRecipeRow(recipe,version))
+  $('previousRecipes').disabled=pageNumber===0;$('nextRecipes').disabled=recipes.length<=pageSize
+ }catch{if(version===managerVersion)managerStatus.textContent='Couldn’t load recipes. Try Manage recipes again.'}
+}
+$('manageRecipes').onclick=()=>openManager()
+$('previousRecipes').onclick=()=>{pageNumber--;openManager()}
+$('nextRecipes').onclick=()=>{pageNumber++;openManager()}
+$('backToForm').onclick=closeManager
+$('cancelEdit').onclick=()=>{
+ if(!confirm('Discard changes to this recipe?'))return
+ clearEdit();openManager()
+}
+
 async function openForm(email){
  owner=await request('/rest/v1/rpc/cookbook_is_owner',{},true)
  if(owner){
@@ -311,12 +412,14 @@ async function openForm(email){
   $('section').replaceChildren(new Option('Choose a section',''),...books.map(b=>new Option(b.label,b.id)))
  }else{
   const book=await request('/rest/v1/rpc/cookbook_member',{},true)
+  memberSection=book.id
   $('section').replaceChildren(new Option(book.label,book.id))
  }
  $('section').disabled=!owner
  send.textContent=owner?'Send for review':'Publish recipe'
  $('publishHint').textContent=owner?'This recipe will go to the review queue.':'Your recipe and photo will appear in your public cookbook.'
  $('identity').textContent=email
+ $('manageRecipes').hidden=owner
  login.reset();$('authCard').hidden=true;$('account').hidden=false;form.hidden=false
  $('authStatus').textContent=''
 }
@@ -339,7 +442,7 @@ $('logout').onclick=()=>{
   if(!confirm('Discard this draft and sign out?'))return
  }
  request('/auth/v1/logout?scope=local',{},true).catch(()=>{})
- token=null;owner=false;form.reset();form.hidden=true;$('feedback').textContent=''
+ token=null;owner=false;memberSection=null;pageNumber=0;managerVersion++;closeManager();clearEdit();form.hidden=true;$('feedback').textContent=''
  $('authCard').hidden=false;$('account').hidden=true;login.elements.email.focus()
 }
 let photoFile=null,photoURL=null
@@ -391,9 +494,18 @@ form.onsubmit=async event=>{
  if(Object.entries(recipe).some(([k,v])=>k!=='memory'&&!v)){status.textContent='Complete all required fields.';return}
  send.disabled=true;status.textContent='Preparing recipe…'
  try{
-  try{recipe.photo=await compress(photoFile)}
+  try{
+   if(photoFile)recipe.photo=await compress(photoFile)
+   else if(!editing||$('removeExistingPhoto').checked)recipe.photo=null
+  }
   catch{status.textContent='Choose a smaller JPEG, PNG or WebP image.';return}
   status.textContent='Sending…'
+  if(editing){
+   const updated=await request(recipePath+'?id=eq.'+encodeURIComponent(editing)+'&status=eq.approved&select=id',recipe,true,'PATCH')
+   if(updated.length!==1)throw Error('Recipe unavailable')
+   clearEdit();openManager('Recipe updated.')
+   return
+  }
   if(owner)await request('/rest/v1/rpc/cookbook_owner_submit',{section:$('section').value,recipe},true)
   else await request('/rest/v1/rpc/cookbook_member',{recipe},true)
   const section=$('section').value;form.reset();$('section').value=section;status.textContent=owner?'Recipe submitted for review.':'Recipe published in your cookbook.'
