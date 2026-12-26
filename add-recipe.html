@@ -79,7 +79,7 @@ button{font:inherit;padding:9px 14px;border:1px solid #cfc5b2;border-radius:7px;
 <label class=cameraLabel>Take a photo<input type=file id=camera accept="image/*" capture="environment"></label>
 <img id=photoPreview hidden alt="Selected dish photo"><button type=button id=clearPhoto hidden>Remove photo</button></fieldset>
 </div></div>
-<div class=actions><button type=submit>Send for review</button><small>Approved recipes and photos appear in the public cookbook.</small><p id=feedback role=status></p></div>
+<div class=actions><button type=submit>Send for review</button><small id=publishHint></small><p id=feedback role=status></p></div>
 </form></main>
 <script>
 const $=id=>document.getElementById(id)
@@ -294,6 +294,8 @@ async function openForm(email){
   $('section').replaceChildren(new Option(book.label,book.id))
  }
  $('section').disabled=!owner
+ send.textContent=owner?'Send for review':'Publish recipe'
+ $('publishHint').textContent=owner?'This recipe will go to the review queue.':'Your recipe and photo will appear in your public cookbook.'
  $('identity').textContent=email
  login.reset();login.hidden=true;$('account').hidden=false;form.hidden=false
  $('authStatus').textContent=''
@@ -374,7 +376,7 @@ form.onsubmit=async event=>{
   status.textContent='Sending…'
   if(owner)await request('/rest/v1/rpc/cookbook_owner_submit',{section:$('section').value,recipe},true)
   else await request('/rest/v1/rpc/cookbook_member',{recipe},true)
-  const section=$('section').value;form.reset();$('section').value=section;status.textContent='Recipe submitted for review.'
+  const section=$('section').value;form.reset();$('section').value=section;status.textContent=owner?'Recipe submitted for review.':'Recipe published in your cookbook.'
  }catch{status.textContent='Couldn’t confirm submission. Your draft is still here. Check your connection and sign-in.'}
  finally{send.disabled=false}
 }
