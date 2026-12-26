@@ -5,12 +5,19 @@
 main{width:min(1280px,94%);margin:18px auto 36px}h1,h2{font-family:Georgia,serif;color:#903426;font-weight:normal}h1{font-size:clamp(34px,5vw,52px);margin:14px 0}h2{font-size:24px;margin:0 0 8px}a{color:#405b45}
 .card{background:#fffef9;border:1px solid #ded6c4;border-radius:10px;padding:clamp(12px,2vw,22px);min-width:0}
 .account,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.account strong{margin-right:auto}.top,.columns{display:grid;gap:14px;margin-bottom:14px}.top{grid-template-columns:2fr 1fr 1fr 1.4fr}.columns{grid-template-columns:1fr 1.25fr}.bottom{display:grid;gap:14px;grid-template-columns:1fr 1fr}
-label{display:block;font-size:14px;font-weight:600;min-width:0}input,select,textarea{width:100%;margin:4px 0 0;padding:9px;border:1px solid #cfc5b2;border-radius:6px;background:#fff;color:inherit;font:16px system-ui}textarea{resize:vertical}#ingredients,#directions{min-height:175px}
+label{display:block;font-size:14px;font-weight:600;min-width:0}input,select,textarea{width:100%;margin:4px 0 0;padding:9px;border:1px solid #cfc5b2;border-radius:6px;background:#fff;color:inherit;font:16px system-ui}textarea{resize:vertical}
 button{font:inherit;padding:9px 14px;border:1px solid #cfc5b2;border-radius:7px;background:#fffef9;color:inherit;cursor:pointer}button[type=submit]{background:#405b45;color:white;border-color:#405b45}button:disabled{opacity:.65}p{margin:0 0 10px}small,.hint{color:#666351;font-size:14px;font-weight:normal}
 #login{display:grid;grid-template-columns:1fr 1fr auto auto;align-items:end;gap:12px}#login a{padding-bottom:10px}#authStatus{margin-top:8px}#recipeForm{margin-top:16px}.actions{position:sticky;bottom:0;padding:10px 0;background:#faf6ec}.actions p{margin:0}fieldset{min-width:0;margin:0}.photoFields{border:0;padding:0}.photoFields legend{font:24px Georgia;color:#903426}.photoFields label{margin-top:6px}#photoPreview{max-width:100%;max-height:120px;margin-top:8px} [hidden]{display:none!important}
 @media(pointer:fine) and (min-width:761px){.cameraLabel{display:none}}
-@media(max-width:690px){.top,.bottom,#login{grid-template-columns:1fr 1fr}.columns{grid-template-columns:1fr}#ingredients,#directions{min-height:130px}#login a{padding:0}}
+@media(max-width:690px){.top,.bottom,#login{grid-template-columns:1fr 1fr}.columns{grid-template-columns:1fr}#login a{padding:0}}
 @media(max-width:410px){.top,.bottom{grid-template-columns:1fr}}
+
+.entry-list{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+.entry-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px}
+.entry-row input{margin:0}.entry-row span{color:#666351;font-size:14px}
+.entry-row button,.entry-tools button{padding:7px 10px;font-size:14px}
+.entry-tools details{margin-top:10px}.entry-tools summary{cursor:pointer;color:#405b45;width:fit-content}
+.entry-tools textarea{margin:8px 0;min-height:76px}
 </style>
 <main><a href="./">← Kulas Family Cookbook</a><h1>Add Recipe</h1>
 <div class=card><form id=login><label>Email<input name=email type=email autocomplete=username required></label><label>Password<input name=password type=password autocomplete=current-password required></label><button type=submit>Sign in</button><a href="admin.html">Set or reset password</a></form>
@@ -24,8 +31,26 @@ button{font:inherit;padding:9px 14px;border:1px solid #cfc5b2;border-radius:7px;
 <label id=sectionField>Cookbook section<select id=section required></select></label>
 </div>
 <div class=columns>
-<div class=card><h2><label for=ingredients style="font:inherit">Ingredients</label></h2><p class=hint id=ingHint>Type or paste one ingredient per line.</p><textarea id=ingredients name=ingredients aria-describedby=ingHint placeholder="2 cups flour&#10;1 teaspoon baking powder" maxlength=4000 required></textarea></div>
-<div class=card><h2><label for=directions style="font:inherit">Directions</label></h2><p class=hint id=dirHint>Press Enter for a new step, or paste the full directions.</p><textarea id=directions name=directions aria-describedby=dirHint placeholder="Preheat the oven.&#10;Mix the dry ingredients." maxlength=8000 required></textarea></div>
+<section class="card entry-editor" data-name="ingredients" data-item="Ingredient" data-example="2 cups flour" data-max="4000" aria-labelledby="ingredientsHeading">
+<h2 id="ingredientsHeading">Ingredients</h2>
+<ol class="entry-list"></ol>
+<div class="entry-tools">
+<button type="button" data-action="add">Add Ingredient</button>
+<details><summary>Paste a list</summary>
+<label>One ingredient per line<textarea class="bulk-entry" rows="3" maxlength="4000"></textarea></label>
+<button type="button" data-action="append">Add pasted ingredients</button>
+</details>
+</div></section>
+<section class="card entry-editor" data-name="directions" data-item="Step" data-example="Preheat the oven." data-max="8000" aria-labelledby="directionsHeading">
+<h2 id="directionsHeading">Directions</h2>
+<ol class="entry-list"></ol>
+<div class="entry-tools">
+<button type="button" data-action="add">Add Step</button>
+<details><summary>Paste a list</summary>
+<label>One step per line<textarea class="bulk-entry" rows="3" maxlength="8000"></textarea></label>
+<button type="button" data-action="append">Add pasted directions</button>
+</details>
+</div></section>
 </div>
 <div class=bottom><section class=card><label>Family memory <span class=hint>(optional)</span><textarea name=memory maxlength=1200 rows=2></textarea></label></section><div class=card><fieldset class=photoFields><legend>Dish photo (optional)</legend>
 <label>Upload an image<input type=file id=picture accept="image/jpeg,image/png,image/webp"></label>
@@ -37,6 +62,88 @@ button{font:inherit;padding:9px 14px;border:1px solid #cfc5b2;border-radius:7px;
 <script>
 const $=id=>document.getElementById(id)
 const form=$('recipeForm'),login=$('login'),send=form.querySelector('button[type=submit]')
+
+function listLines(text){
+ return text.split(/\r\n|\n|\r/).map(line=>line.trim()).filter(Boolean)
+}
+function createEditor(section){
+ const {name,item,example,max}=section.dataset
+ const list=section.querySelector('.entry-list'),bulk=section.querySelector('.bulk-entry')
+ const details=section.querySelector('details')
+ const inputs=()=>Array.from(list.querySelectorAll('input'))
+ function renumber(){
+  for(const [index,row] of Array.from(list.children).entries()){
+   const label=item+' '+(index+1)
+   row.querySelector('span').textContent=index+1+'.'
+   row.querySelector('input').setAttribute('aria-label',label)
+   row.querySelector('button').setAttribute('aria-label','Remove '+label.toLowerCase())
+  }
+ }
+ function addRow(value='',before=null){
+  const row=document.createElement('li'),number=document.createElement('span')
+  const input=document.createElement('input'),remove=document.createElement('button')
+  row.className='entry-row'
+  number.setAttribute('aria-hidden','true')
+  input.value=value
+  input.maxLength=Number(max)
+  input.enterKeyHint='next'
+  input.placeholder=example
+  remove.type='button';remove.textContent='Remove'
+  remove.onclick=()=>{
+   const next=row.nextElementSibling||row.previousElementSibling
+   row.remove()
+   if(next)next.querySelector('input').focus()
+   else addRow().focus()
+   renumber()
+  }
+  input.onkeydown=event=>{
+   if(event.key==='Enter'&&!event.isComposing){
+    event.preventDefault()
+    if(input.value.trim())addRow('',row.nextElementSibling).focus()
+    else input.focus()
+   }
+  }
+  input.onpaste=event=>{
+   const pasted=event.clipboardData?.getData('text')||''
+   if(!/[\r\n]/.test(pasted))return
+   const merged=input.value.slice(0,input.selectionStart)+pasted+input.value.slice(input.selectionEnd)
+   const lines=listLines(merged)
+   if(!lines.length)return
+   event.preventDefault()
+   input.value=lines[0]
+   const following=row.nextElementSibling
+   let last=input
+   for(const line of lines.slice(1))last=addRow(line,following)
+   last.focus()
+  }
+  row.append(number,input,remove)
+  list.insertBefore(row,before)
+  renumber()
+  return input
+ }
+ function appendPasted(){
+  const lines=listLines(bulk.value)
+  if(!lines.length){bulk.focus();return}
+  const trailing=inputs().at(-1)
+  let last
+  if(trailing&&!trailing.value.trim()){trailing.value=lines.shift();last=trailing}
+  for(const line of lines)last=addRow(line)
+  bulk.value='';details.open=false
+  last.focus()
+ }
+ function reset(){
+  list.replaceChildren();bulk.value='';details.open=false
+  addRow()
+ }
+ section.querySelector('[data-action=add]').onclick=()=>addRow().focus()
+ section.querySelector('[data-action=append]').onclick=appendPasted
+ form.addEventListener('reset',reset)
+ reset()
+ return {name,item,max:Number(max),focus:()=>inputs()[0].focus(),
+  value:()=>[...inputs().map(input=>input.value.trim()).filter(Boolean),...listLines(bulk.value)].join('\n')}
+}
+const entryEditors=Array.from(document.querySelectorAll('.entry-editor'),createEditor)
+
 const base='https://jiizgukpsfwjkunvpapm.supabase.co'
 const key='sb_publishable_4DF739iX3k7_tqcweEbWCg_tEddZ9GM'
 let token=null,owner=false
@@ -77,7 +184,7 @@ login.onsubmit=async event=>{
 }
 $('logout').onclick=()=>{
  if(send.disabled)return
- if([...new FormData(form)].some(([k,v])=>k!=='category'&&v)||photoFile){
+ if([...new FormData(form)].some(([k,v])=>k!=='category'&&v)||entryEditors.some(editor=>editor.value())||photoFile){
   if(!confirm('Discard this draft and sign out?'))return
  }
  request('/auth/v1/logout?scope=local',{},true).catch(()=>{})
@@ -121,6 +228,15 @@ form.onsubmit=async event=>{
  if(!token||send.disabled)return
  const recipe=Object.fromEntries([...new FormData(form)].map(([k,value])=>[k,value.trim()]))
  const status=$('feedback')
+ for(const editor of entryEditors){
+  const value=editor.value()
+  if(!value||value.length>editor.max){
+   status.textContent=!value?'Add at least one '+editor.item.toLowerCase()+'.':'Keep '+editor.name+' under '+editor.max+' characters.'
+   editor.focus()
+   return
+  }
+  recipe[editor.name]=value
+ }
  if(Object.entries(recipe).some(([k,v])=>k!=='memory'&&!v)){status.textContent='Complete all required fields.';return}
  send.disabled=true;status.textContent='Preparing recipe…'
  try{
