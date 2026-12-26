@@ -34,6 +34,7 @@ button{font:inherit;padding:9px 14px;border:1px solid #cfc5b2;border-radius:7px;
 .recipe-row strong{flex:1;min-width:140px}.manage-pages{margin-top:14px}.delete-recipe{color:#903426}
 #existingPhoto img{display:block;max-width:100%;max-height:120px;margin:8px 0}
 #existingPhoto input{width:auto;display:inline}
+.owner-link{display:inline-block;padding:8px 13px;border:1px solid #405b45;border-radius:7px;text-decoration:none;font-weight:600}
 </style>
 <main><header class="page-header">
 <div><a href="./">← Kulas Family Cookbook</a><h1>Add Recipe</h1></div>
@@ -41,6 +42,7 @@ button{font:inherit;padding:9px 14px;border:1px solid #cfc5b2;border-radius:7px;
 <span id=identity></span>
 <button type=button id=scanToggle aria-controls=scanner aria-expanded=false>Scan a recipe card</button>
 <button type=button id=manageRecipes hidden>Manage recipes</button>
+<a class="owner-link" id="ownerDashboard" href="admin.html" hidden>Owner Dashboard</a>
 <button type=button id=logout>Sign out</button>
 </div>
 </header>
@@ -105,6 +107,7 @@ button{font:inherit;padding:9px 14px;border:1px solid #cfc5b2;border-radius:7px;
 </div></div>
 <div class=actions><button type=submit>Send for review</button><button type=button id=cancelEdit hidden>Cancel edit</button><small id=publishHint></small><p id=feedback role=status></p></div>
 </form></main>
+<script src="owner-session.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 const form=$('recipeForm'),login=$('login'),send=form.querySelector('button[type=submit]')
@@ -420,6 +423,8 @@ async function openForm(email){
  $('publishHint').textContent=owner?'This recipe will go to the review queue.':'Your recipe and photo will appear in your public cookbook.'
  $('identity').textContent=email
  $('manageRecipes').hidden=owner
+ $('ownerDashboard').hidden=!owner
+ if(owner)window.cookbookOwnerSession?.remember(token)
  login.reset();$('authCard').hidden=true;$('account').hidden=false;form.hidden=false
  $('authStatus').textContent=''
 }
@@ -436,12 +441,15 @@ login.onsubmit=async event=>{
  token=null}
  finally{button.disabled=false}
 }
-$('logout').onclick=()=>{
- if(send.disabled)return
- if([...new FormData(form)].some(([k,v])=>k!=='category'&&v)||entryEditors.some(editor=>editor.value())||photoFile||cardFile){
+$('logout').onclick=()=>signOut(true)
+function signOut(interactive){
+ if(interactive&&send.disabled)return
+ if(interactive&&([...new FormData(form)].some(([k,v])=>k!=='category'&&v)||entryEditors.some(editor=>editor.value())||photoFile||cardFile)){
   if(!confirm('Discard this draft and sign out?'))return
  }
- request('/auth/v1/logout?scope=local',{},true).catch(()=>{})
+ if(interactive)request('/auth/v1/logout?scope=local',{},true).catch(()=>{})
+ window.cookbookOwnerSession?.clear(token)
+ $('ownerDashboard').hidden=true
  token=null;owner=false;memberSection=null;pageNumber=0;managerVersion++;closeManager();clearEdit();form.hidden=true;$('feedback').textContent=''
  $('authCard').hidden=false;$('account').hidden=true;login.elements.email.focus()
 }
@@ -513,12 +521,28 @@ form.onsubmit=async event=>{
  finally{send.disabled=false}
 }
 if(location.hash.startsWith('#family='))history.replaceState(null,'',location.pathname+location.search)
-try{
- const handoff=sessionStorage.getItem('cookbook-recipe-login')
- sessionStorage.removeItem('cookbook-recipe-login')
- if(handoff){
-  const auth=JSON.parse(handoff)
-  if(Date.now()-auth.time<30000){token=auth.token;openForm(auth.email).catch(()=>{token=null;$('authStatus').textContent='Sign in to continue.'})}
- }
-}catch{}
+async function resumeSignIn(){
+ let auth
+ try{
+  const handoff=sessionStorage.getItem('cookbook-recipe-login')
+  sessionStorage.removeItem('cookbook-recipe-login')
+  if(handoff){
+   const candidate=JSON.parse(handoff)
+   if(Date.now()-candidate.time<30000)auth=candidate
+  }
+ }catch{}
+ const saved=window.cookbookOwnerSession?.read()
+ if(!auth&&saved)auth={token:saved.token,email:'Signed in as owner'}
+ if(!auth)return
+ token=auth.token
+ try{await openForm(auth.email)}
+ catch{window.cookbookOwnerSession?.clear(token);token=null;$('authStatus').textContent='Sign in to continue.'}
+}
+$('ownerDashboard').onclick=event=>{
+ if((draftHasChanges()||send.disabled)&&!confirm('Leave this recipe draft and open the Owner Dashboard?'))event.preventDefault()
+}
+window.addEventListener('pageshow',event=>{
+ if(event.persisted&&owner&&window.cookbookOwnerSession?.read()?.token!==token)signOut(false)
+})
+resumeSignIn()
 </script></html>
