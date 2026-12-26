@@ -71,7 +71,7 @@ summary{cursor:pointer;font:24px Georgia;color:#913426}
 <script>
 'use strict'
 const $=id=>document.getElementById(id), login=$('login'), edit=$('edit'), notice=$('notice'),panel=$('panel'),list=$('list')
-const base='https://jiizgukpsfwjkunvpapm.supabase.co',key='sb_publishable_4DF739iX3k7_tqcweEbWCg_tEddZ9GM',table='/rest/v1/cookbook_recipes',callback='https://donkeykong1021.github.io/Lindas_Recipes/admin.html'
+const base='https://jiizgukpsfwjkunvpapm.supabase.co',key='sb_publishable_4DF739iX3k7_tqcweEbWCg_tEddZ9GM',table='/rest/v1/cookbook_recipes',callback=location.hostname==='kulasfamilycookbook.com'||location.hostname==='www.kulasfamilycookbook.com' ? 'https://kulasfamilycookbook.com/admin.html' : 'https://donkeykong1021.github.io/Lindas_Recipes/admin.html'
 let hash=new URLSearchParams(location.hash.slice(1)),token=hash.get('access_token'),invalid=hash.has('error')||location.search.includes('error=')
 let recovery=["recovery","invite","signup","magiclink"].includes(hash.get("type")),setup=$("setup")
 history.replaceState(null,'',location.pathname);hash=null
