@@ -20,6 +20,7 @@ a{color:var(--green);text-underline-offset:4px}
 .button{display:inline-block;border-radius:7px;border:1px solid var(--green);padding:11px 17px;text-decoration:none;font-weight:650}
 .primary{background:var(--green);color:white}
 .button:hover,.book:hover{box-shadow:0 3px 12px #38533f1e}
+[hidden]{display:none!important}
 a:focus-visible{outline:3px solid #9a5629;outline-offset:4px}
 section{margin-top:38px}
 h2{font-size:clamp(27px,4vw,36px);margin:0 0 12px;color:var(--red)}
@@ -37,6 +38,7 @@ h2{font-size:clamp(27px,4vw,36px);margin:0 0 12px;color:var(--red)}
 <nav class="actions" aria-label="Cookbook navigation">
 <a class="button primary" href="recipes.html">Browse Recipes</a>
 <a class="button" href="add-recipe.html">Add Recipe</a>
+<a class="button" href="admin.html" id="ownerDashboard" data-verify-owner hidden>Owner Dashboard</a>
 </nav>
 </header>
 <section aria-labelledby="booksHeading">
@@ -45,6 +47,7 @@ h2{font-size:clamp(27px,4vw,36px);margin:0 0 12px;color:var(--red)}
 <p id="directoryStatus" role="status">Loading cookbooks…</p>
 </section>
 </main>
+<script src="owner-session.js"></script>
 <script>
 if(location.hash.startsWith('#family=')) location.replace('add-recipe.html'+location.hash)
 const books=document.getElementById('books')
