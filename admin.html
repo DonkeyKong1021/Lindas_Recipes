@@ -1,17 +1,17 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=referrer content=no-referrer><meta name=robots content=noindex><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://jiizgukpsfwjkunvpapm.supabase.co; base-uri 'none'; form-action 'none'">
-<title>Recipe review · Kulas Family Cookbook</title>
+<title>Sign in · Kulas Family Cookbook</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#faf6ec;color:#303527;font:16px/1.5 system-ui;border-top:12px solid #943729}main{width:min(94%,1020px);margin:32px auto}header,nav,section{display:flex;flex-wrap:wrap;gap:10px;align-items:center}header{justify-content:space-between}a{color:#405b45}h1,h2{font:normal clamp(32px,5vw,52px) Georgia;color:#913426;margin:20px 0}h2{font-size:28px;margin-top:0}form,aside{background:#fffef9;border:1px solid #ded6c4;padding:clamp(16px,3vw,30px);border-radius:12px}#login{max-width:530px;margin:36px auto}button,input,textarea,select{font:inherit;color:inherit;border:1px solid #cfc8b9;padding:10px;border-radius:7px;background:white}input,textarea,select{width:100%;margin:4px 0 14px}textarea{resize:vertical}button{cursor:pointer}button:hover{border-color:#405b45}button:disabled{opacity:.55;cursor:wait}.primary,[aria-pressed=true]{background:#405b45;color:white}.danger{color:#943729}article{display:grid;grid-template-columns:32% 1fr;gap:16px;align-items:start;margin-top:16px}aside{padding:10px;max-height:65vh;overflow:auto}aside button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;margin:3px 0;border-color:transparent}small{display:block}img{max-width:100%;max-height:320px}input[type=checkbox]{width:auto}#notice{color:#803122}label{display:block}#edit{min-width:0}section{position:sticky;bottom:0;background:#fffef9;padding:12px 0} [hidden]{display:none!important}@media(max-width:690px){article{display:block}aside{max-height:180px;margin-bottom:16px}}
 #secret button{margin:3px 0}#secret{overflow-wrap:anywhere}#secret input{min-width:0}
 </style>
-<main><header><a href="./">← Kulas Family Cookbook</a><button id=logout hidden>Sign out</button></header><h1>Recipe review</h1>
+<main><header><a href="./">← Kulas Family Cookbook</a><button id=logout hidden>Sign out</button></header><h1 id=pageTitle>Kulas Family Cookbook</h1>
 <p id=notice role=status></p>
-<form id=login><h2>Owner sign-in</h2>
+<form id=login><h2>Sign in</h2>
 <label>Email address<input type=email name=email autocomplete=username autofocus enterkeyhint=next required></label>
 <label>Password<input type=password name=password autocomplete=current-password enterkeyhint=go required></label>
 <button class=primary id=signin>Sign in</button>
 <p><button type=button id=recover>Set or reset password</button></p>
-<small>For first-time setup or a forgotten password, enter your email above and request a reset link. Regular sign-in doesn’t send email.</small></form>
+<small>New family members should open the email from the cookbook owner first. For a forgotten password, enter your email above and request a reset link. Regular sign-in doesn’t send email.</small></form>
 <form hidden id=setup style="max-width:530px;margin:32px auto"><h2>Choose a password</h2>
 <label>New password<input id=newPass type=password autocomplete=new-password minlength=12 required></label>
 <label>Confirm password<input id=repeatPass type=password autocomplete=new-password minlength=12 required></label>
@@ -24,7 +24,24 @@ summary{cursor:pointer;font:24px Georgia;color:#913426}
 #secret{margin-top:16px;background:#edf1e7;padding:14px}#secret input{font-family:monospace}
 #directory,#secret,aside{overflow-wrap:anywhere}
 </style>
-<div hidden id=panel><details id=family><summary>Manage family sections</summary>
+<div hidden id=memberArea><form id=recipeForm><strong id=destination></strong>
+<p>The Kulas Family Cookbook is public. After review, your display name, recipe, notes and photo may appear here. Please leave out private details.</p>
+<label>Recipe name<input name=title required maxlength=120></label>
+<label>Your display name<input name=contributor required maxlength=80></label>
+<label>Category<select name=category id=kind></select></label>
+<label>Ingredients · one per line<textarea name=ingredients required maxlength=4000 rows=4></textarea></label>
+<label>Directions<textarea name=directions required maxlength=8000 rows=5></textarea></label>
+<label>Family memory (optional)<textarea name=memory maxlength=1200 rows=2></textarea></label>
+<label>Dish photo (optional, up to 10 MB)<input type=file id=picture accept="image/jpeg,image/png,image/webp"></label>
+<button type=submit>Send for review</button>
+</form><p role=status id=feedback></p></div>
+<style>#people div{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid #ded6c4;padding:14px 0}#people strong{margin-right:auto;overflow-wrap:anywhere}#people small{font-weight:400}#memberArea{max-width:680px;margin:auto}#memberArea button{background:#405b45;color:white}#inviteStatus{color:#803122}</style>
+<div hidden id=panel><details hidden id=users><summary>Add user &amp; manage members</summary>
+<p>Invite one person by email. They choose their own password and can submit recipes only to their assigned section.</p>
+<form id=addUser><label>Email address<input id=recipient type=email maxlength=254 required autocomplete=off></label>
+<label>Cookbook section<select id=sectionSelect></select></label>
+<label id=newBook>Public section name<input id=bookName required maxlength=60 placeholder="Sam’s Cookbook"></label>
+<button class=primary>Add user &amp; send email</button></form><p role=status id=inviteStatus></p><div id=people></div></details><details id=family><summary>Manage family sections</summary>
 <p>Create a section to get a private sign-in link. Send it directly to one person. Anyone with the link can submit recipes to that section for your approval. Section names and approved recipes are public.</p>
 <form id=createBook><label>Section name<input id=labelText placeholder="Sam’s Cookbook" required maxlength=60></label><button class=primary>Create section</button></form>
 <div hidden id=secret><strong id=issued></strong><p>Copy this link now and paste it into a private message. It stays valid until you replace it or disable access. You can’t retrieve it after closing this panel.</p><input aria-label="Private sign-in link" readonly id=invite><button class=primary id=copyCode>Copy sign-in link</button> <button hidden id=share>Share link</button> <button id=done>Done</button></div>
@@ -46,7 +63,7 @@ summary{cursor:pointer;font:24px Georgia;color:#913426}
 const $=id=>document.getElementById(id), login=$('login'), edit=$('edit'), notice=$('notice'),panel=$('panel'),list=$('list')
 const base='https://jiizgukpsfwjkunvpapm.supabase.co',key='sb_publishable_4DF739iX3k7_tqcweEbWCg_tEddZ9GM',table='/rest/v1/cookbook_recipes',callback='https://donkeykong1021.github.io/Lindas_Recipes/admin.html'
 let hash=new URLSearchParams(location.hash.slice(1)),token=hash.get('access_token'),invalid=hash.has('error')||location.search.includes('error=')
-let recovery=hash.get("type")==="recovery",setup=$("setup")
+let recovery=["recovery","invite","signup","magiclink"].includes(hash.get("type")),setup=$("setup")
 history.replaceState(null,'',location.pathname);hash=null
 let state='pending',selected=null,dirty=false,busy=false,rows=[],timer
 const say=s=>notice.textContent=s
@@ -80,7 +97,7 @@ async function manage(action,book=null,title=null){
  }
  let entries=await api('/rest/v1/rpc/family_manage','POST',{action:'list'})
  if(!token)return
- sections=entries;$('directory').replaceChildren()
+ sections=entries;refreshBooks();$('directory').replaceChildren()
  for(let b of sections){
  if(b.id===guest)continue
  let el=document.createElement('div'),name=document.createElement('strong');name.textContent=b.label;el.append(name)
@@ -95,6 +112,8 @@ async function manage(action,book=null,title=null){
 }
 $('createBook').onsubmit=e=>{e.preventDefault();let label=$('labelText').value.trim();if(label)manage('create',null,label)}
 function reset(message){
+ member=null;owner=false;users.hidden=true;users.open=false;$('memberArea').hidden=true;form.reset();form.hidden=false;$('feedback').textContent='';$('people').replaceChildren();$('addUser').reset();msg.textContent='';$('pageTitle').textContent='Kulas Family Cookbook'
+
  clearCode();sections=[];$('directory').replaceChildren();$('createBook').reset();$('family').open=false
 
  clearTimeout(timer);setup.hidden=true;setup.reset();login.reset();recovery=false;token=null;selected=null;rows=[];dirty=false;edit.reset();list.replaceChildren();$('preview').removeAttribute('src');$('heading').textContent='';panel.hidden=edit.hidden=$('logout').hidden=true;login.hidden=false;say(message)
@@ -141,7 +160,8 @@ setup.onsubmit=async e=>{
  try{
  await api('/auth/v1/user','PUT',{password:$('newPass').value})
  setup.reset();setup.hidden=true;recovery=false
- await manage('list');await load(state,'Password saved. Use it next time you sign in.')
+ if(member){showMember();say('Password saved. You can now submit a recipe.');return}
+ await manage('list');await initializeUsers();await load(state,'Password saved. Use it next time you sign in.')
  }catch(e){error(e)}finally{button.disabled=false}
 }
 $('logout').onclick=async()=>{if(!safe())return;const end=api('/auth/v1/logout?scope=local','POST');reset('Signed out.');try{await end}catch{say('Signed out on this page. The server could not confirm session revocation.')}}
@@ -188,15 +208,103 @@ edit.onsubmit=async e=>{
  dirty=false;await load(state,target==='save'?'Edits saved.':'Recipe moved to '+target+'.')
  }catch(e){error(e)}finally{lock(false)}
 }
+let member=null,owner=false
+const memberPath='/rest/v1/rpc/cookbook_member',directoryPath='/rest/v1/rpc/cookbook_members_admin'
+const users=$('users'),msg=$('inviteStatus'),options=$('sectionSelect')
+function refreshBooks(){
+ let choice=options.value
+ options.replaceChildren(new Option('Create a new section',''))
+ for(let item of sections)if(item.id!==guest)options.add(new Option(item.label,item.id))
+ options.value=choice;options.onchange()
+}
+options.onchange=()=>{$('newBook').hidden=!!options.value;$('bookName').required=!options.value}
+function showUsers(entries){
+ $('people').replaceChildren()
+ for(let person of entries){
+ let line=document.createElement('div'),title=document.createElement('strong'),subtitle=document.createElement('small')
+ title.textContent=person.email;subtitle.textContent=person.section+' · '+(person.joined?'Joined':'Awaiting sign-up')
+ title.append(subtitle);line.append(title)
+ function button(label,handler){let b=document.createElement('button');b.textContent=label;b.onclick=handler;line.append(b)}
+ if(!person.joined)button('Resend email',()=>inviteAction('resend',person.email))
+ button('Remove access',()=>{if(confirm('Remove email access for '+person.email+'? Existing private section links are managed separately.'))inviteAction('remove',person.email)})
+ $('people').append(line)
+ }
+}
+async function initializeUsers(){
+ try{
+ let entries=await api(directoryPath,'POST',{operation:'list'})
+ if(!owner||!token)return
+ showUsers(entries);refreshBooks();users.hidden=false
+ }catch{users.hidden=true}
+}
+async function inviteAction(operation,recipient){
+ users.inert=true;msg.textContent='Working…'
+ let saved=operation==='resend'
+ try{
+ if(!saved){
+ const entries=await api(directoryPath,'POST',{operation,recipient,section:options.value||null,new_label:$('bookName').value.trim()||null})
+ if(!owner||!token)return
+ showUsers(entries)
+ if(operation==='remove'){msg.textContent='Email access removed.';return}
+ saved=true;$('addUser').reset();options.onchange()
+ }
+ if(!owner||!token)return
+ const response=await fetch(base+'/auth/v1/otp?redirect_to='+encodeURIComponent(callback),{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email:recipient,create_user:true}),signal:AbortSignal.timeout(20000)})
+ if(!response.ok)throw Error(response.status===429?'Email limit reached. Try again later.':'Check the email address and Supabase mail settings.')
+ msg.textContent='Invitation requested for '+recipient+'. Ask them to open the email and choose a password.'
+ }catch(e){msg.textContent=saved?'Access saved, but email delivery was not confirmed. '+e.message+' Use Resend email to retry.':'Could not save this change. Check for a duplicate email or section name.'}
+ finally{users.inert=false;if(operation==='add'&&saved&&token&&owner){await manage('list');refreshBooks()}}
+}
+$('addUser').onsubmit=e=>{e.preventDefault();inviteAction('add',$('recipient').value.trim().toLowerCase())}
+const form=$('recipeForm'),send=form.querySelector('button')
+for(let opt of edit.elements.category.options)$('kind').add(opt.cloneNode(true))
+function showMember(){
+ $('memberArea').hidden=false;$('pageTitle').textContent=member.label
+ $('destination').textContent='Your recipe will go to the cookbook owner for approval.'
+ say('')
+}
+async function compress(file){
+ if(!file)return null
+ if(file.size>10000000)throw Error()
+ const bitmap=await createImageBitmap(file),canvas=document.createElement('canvas')
+ try{for(let edge of [960,720,480,320]){
+ let s=Math.min(1,edge/Math.max(bitmap.width,bitmap.height))
+ canvas.width=Math.max(1,Math.round(bitmap.width*s));canvas.height=Math.max(1,Math.round(bitmap.height*s))
+ canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height)
+ let url=canvas.toDataURL('image/jpeg',.76)
+ if(url.length<=150000)return url
+ }}finally{bitmap.close()}
+ throw Error()
+}
+form.onsubmit=async event=>{
+ event.preventDefault()
+ if(send.disabled||!member)return
+ let fields=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]))
+ let msg=$('feedback')
+ if(Object.entries(fields).some(([k,v])=>k!=='memory'&&!v)){msg.textContent='Please complete the required fields.';return}
+ send.disabled=true;msg.textContent='Preparing recipe…'
+ try{
+ try{fields.photo=await compress($('picture').files[0])}catch{msg.textContent='Please choose a smaller JPEG, PNG or WebP photo, or remove it.';return}
+ msg.textContent='Sending…'
+ await api(memberPath,'POST',{recipe:fields})
+ form.reset();msg.textContent='Thank you! Your recipe is waiting for approval.'
+ }catch{msg.textContent='We couldn’t confirm delivery. Your recipe is still in the form. Check your connection and sign-in status.'}
+ finally{send.disabled=false}
+}
+
 async function start(){
  if(!token){login.elements.email.focus();if(invalid)say('That link is invalid or expired. Use Set or reset password to request another.');return}
  login.hidden=true;say('Verifying access…')
  try{
- if(await api('/rest/v1/rpc/cookbook_is_owner','POST',{})!==true){reset('This account does not have permission to review recipes.');return}
+ owner=await api('/rest/v1/rpc/cookbook_is_owner','POST',{})===true
+ if(!owner){
+ try{member=await api(memberPath,'POST',{})}catch{reset('No active family invitation for this account. Contact the cookbook owner.');return}
+ }
  $('logout').hidden=false
  timer=setTimeout(()=>reset('Session ended. Sign in again.'),55*60000)
  if(recovery){setup.hidden=false;say('');return}
- await manage('list');await load(state)
+ if(member){showMember();return}
+ $('pageTitle').textContent='Recipe review';await manage('list');await initializeUsers();await load(state)
  }catch(e){reset(e.message)}
 }
 window.addEventListener('pagehide',()=>reset('Sign in again to review recipes.'))
