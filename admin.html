@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=referrer content=no-referrer><meta name=robots content=noindex><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://jiizgukpsfwjkunvpapm.supabase.co; base-uri 'none'; form-action 'none'">
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=referrer content=no-referrer><meta name=robots content=noindex><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://jiizgukpsfwjkunvpapm.supabase.co; base-uri 'none'; form-action 'none'">
 <title>Sign in · Kulas Family Cookbook</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#faf6ec;color:#303527;font:16px/1.5 system-ui;border-top:12px solid #943729}main{width:min(94%,1020px);margin:32px auto}header,nav,section{display:flex;flex-wrap:wrap;gap:10px;align-items:center}header{justify-content:space-between}a{color:#405b45}h1,h2{font:normal clamp(32px,5vw,52px) Georgia;color:#913426;margin:20px 0}h2{font-size:28px;margin-top:0}form,aside{background:#fffef9;border:1px solid #ded6c4;padding:clamp(16px,3vw,30px);border-radius:12px}#login{max-width:530px;margin:36px auto}button,input,textarea,select{font:inherit;color:inherit;border:1px solid #cfc8b9;padding:10px;border-radius:7px;background:white}input,textarea,select{width:100%;margin:4px 0 14px}textarea{resize:vertical}button{cursor:pointer}button:hover{border-color:#405b45}button:disabled{opacity:.55;cursor:wait}.primary,[aria-pressed=true]{background:#405b45;color:white}.danger{color:#943729}article{display:grid;grid-template-columns:32% 1fr;gap:16px;align-items:start;margin-top:16px}aside{padding:10px;max-height:65vh;overflow:auto}aside button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;margin:3px 0;border-color:transparent}small{display:block}img{max-width:100%;max-height:320px}input[type=checkbox]{width:auto}#notice{color:#803122}label{display:block}#edit{min-width:0}section{position:sticky;bottom:0;background:#fffef9;padding:12px 0} [hidden]{display:none!important}@media(max-width:690px){article{display:block}aside{max-height:180px;margin-bottom:16px}}
@@ -68,6 +68,7 @@ summary{cursor:pointer;font:24px Georgia;color:#913426}
 <div id=reviewPhoto hidden><img id=preview alt="Submitted dish"><label><input type=checkbox id=remove> Remove photo when saving</label></div>
 <section><button id=save value=save>Save edits</button><button class=primary id=approve value=approved>Approve</button><button class=danger id=reject value=rejected>Reject</button><button id=returnBtn value=pending>Return to pending</button></section>
 </form></article></div></main>
+<script src="owner-session.js"></script>
 <script>
 'use strict'
 const $=id=>document.getElementById(id), login=$('login'), edit=$('edit'), notice=$('notice'),panel=$('panel'),list=$('list')
@@ -122,7 +123,8 @@ async function manage(action,book=null,title=null){
  finally{$('family').inert=false}
 }
 $('createBook').onsubmit=e=>{e.preventDefault();let label=$('labelText').value.trim();if(label)manage('create',null,label)}
-function reset(message){
+function reset(message,keepOwnerSession=false){
+ if(token&&!keepOwnerSession)window.cookbookOwnerSession?.clear(token)
  $('addRecipeLink').hidden=true
  member=null;owner=false;users.hidden=true;users.open=false;$('memberArea').hidden=true;form.reset();form.hidden=false;$('feedback').textContent='';$('people').replaceChildren();$('addUser').reset();msg.textContent='';$('pageTitle').textContent='Kulas Family Cookbook'
 
@@ -172,6 +174,7 @@ setup.onsubmit=async e=>{
  try{
  await api('/auth/v1/user','PUT',{password:$('newPass').value})
  setup.reset();setup.hidden=true;recovery=false
+ if(owner)window.cookbookOwnerSession?.remember(token)
  if(member){showMember();say('Password saved. You can now submit a recipe.');return}
  $('addRecipeLink').hidden=false;await manage('list');await initializeUsers();await load(state,'Password saved. Use it next time you sign in.')
  }catch(e){error(e)}finally{button.disabled=false}
@@ -334,15 +337,21 @@ async function start(){
  $('logout').hidden=false
  timer=setTimeout(()=>reset('Session ended. Sign in again.'),55*60000)
  if(recovery){setup.hidden=false;say('');return}
+ if(owner)window.cookbookOwnerSession?.remember(token)
  if(member){showMember();return}
  $('pageTitle').textContent='Recipe review';$('addRecipeLink').hidden=false;await manage('list');await initializeUsers();await load(state)
  }catch(e){reset(e.message)}
 }
-window.addEventListener('pagehide',()=>reset('Sign in again to review recipes.'))
+function resumeOwner(){
+ if(!token&&!invalid)token=window.cookbookOwnerSession?.read()?.token||null
+ start()
+}
+window.addEventListener('pagehide',()=>reset('Sign in again to review recipes.',true))
+window.addEventListener('pageshow',event=>{if(event.persisted)resumeOwner()})
 $('addRecipeLink').onclick=event=>{
  if(!token||!safe()){event.preventDefault();return}
  dirty=false
  try{sessionStorage.setItem('cookbook-recipe-login',JSON.stringify({token,email:member?.label||'Signed in as owner',time:Date.now()}))}catch{}
 }
-start()
+resumeOwner()
 </script></html>
