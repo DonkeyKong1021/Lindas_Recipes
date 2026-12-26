@@ -61,13 +61,13 @@ header{gap:18px}h1{font-size:clamp(29px,4.3vw,54px)}#total{white-space:nowrap}
 <article hidden><section><small id=tag></small><button onclick="print()">Print</button></section><h2 id=title></h2><em id=note></em><img hidden id=photoView alt="Recipe photo"><hr><div id=bodyText></div><footer><button id=prev>← Previous</button><button id=next>Next →</button></footer></article></main>
 <script>
 const extras=[["Linda\u2019s Allrecipes favorites", "", "Extras", ["Hot German Potato Salad III", "Traditional Three Bean Salad", "Pico de Gallo", "Beef Bulgogi", "Spicy Thai Shrimp Salad", "Cabbage and Noodles", "Ham and Split Pea Soup Recipe-A Great Soup", "Skillet Pork Chops with Potatoes and Onion", "Crispy Baked Chicken Thighs", "Irish Potatoes", "Award-Winning White Chicken Chili", "Buffalo Chicken Wings 1", "Scott Hibb\u2019s Amazing Whisky Grilled Baby Back Ribs", "Grilled Prosciutto-Wrapped Peaches with Burrata and Basil", "Super Nachos", "Best Guacamole", "Strawberry Romaine Salad 1", "Oven Bag Pot Roast", "Bok Choy Ramen Salad", "And so many more."], 0], ["Titles without recipe files", "", "Extras", ["These titles appear in the original contents without matching recipe documents.", "Quick Quiche", "Vegetable Barley", "Sea Scallops with Asparagus", "Light and Puffy Rolls", "Fruit Tart", "Molasses Cookies", "Vegetable Dip", "Cheese Spread", "Dipping Sauce for Pot Stickers", "Quick Pickled Cucumbers"], 0]],data=[],$=id=>document.getElementById(id), add=(parent,type,str)=>{let el=document.createElement(type);el.textContent=str;parent.append(el);return el}
-const linda='00000000-0000-4000-8000-000000000001',guests='00000000-0000-4000-8000-000000000002'
+const linda='00000000-0000-4000-8000-000000000001'
 const books=new Map(),book=$('book')
 function register(id,label){
  if(!books.has(id))add(book,'option',label).value=id
  books.set(id,label)
 }
-register(linda,'Linda’s Cookbook');register(guests,'Family contributions')
+register(linda,'Linda’s Cookbook')
 book.onchange=()=>{$('q').value=$('category').value='';filter()}
 let current=0,results=[]
 for(let c of ['Breakfast','Soups','Salads','Main fare & sides','Bread','Desserts','Appetizers','Extras'])add($('category'),'option',c)
@@ -120,8 +120,10 @@ async function loadApproved(){
  if(!res.ok)throw Error()
  let batch=await res.json()
  for(let r of batch){
+ const section=(Array.isArray(r.family_entries)?r.family_entries[0]:r.family_entries)?.book_id
+ if(!books.has(section))continue
  let ingredients=r.ingredients==='See directions for ingredients.'?[]:splitLines(r.ingredients)
- rows.push([r.title,r.contributor==='Linda'?r.memory:'Shared by '+r.contributor+(r.memory?' · '+r.memory:''),r.category,[...ingredients,...splitLines(r.directions)],ingredients.length,r.photo,(Array.isArray(r.family_entries)?r.family_entries[0]:r.family_entries)?.book_id||guests])
+ rows.push([r.title,r.contributor==='Linda'?r.memory:'Shared by '+r.contributor+(r.memory?' · '+r.memory:''),r.category,[...ingredients,...splitLines(r.directions)],ingredients.length,r.photo,section])
  }
  if(batch.length<50)break
  offset+=batch.length
