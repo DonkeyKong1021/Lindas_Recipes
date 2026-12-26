@@ -1,0 +1,113 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=referrer content=no-referrer>
+<title>Add Recipe · Kulas Family Cookbook</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf6ec;color:#303527;font:17px/1.5 Georgia,serif;border-top:14px solid #963d31}
+main{width:min(680px,94%);margin:26px auto 60px}a{color:#405b45}h1{font:normal clamp(36px,7vw,54px) Georgia;color:#903426;margin:20px 0 8px}form{background:#fffef9;border:1px solid #ded6c4;padding:clamp(16px,4vw,32px);border-radius:12px}
+label{display:block;font:15px/1.5 system-ui;margin:12px 0}input,textarea,select{display:block;width:100%;font:16px/1.4 system-ui;padding:10px;border:1px solid #cdc4b3;border-radius:6px;background:white;color:inherit;margin-top:4px}textarea{resize:vertical}
+button{font:16px system-ui;border:1px solid #cfc5b2;border-radius:7px;padding:11px 16px;cursor:pointer;color:#303527;background:#fffdf7}button[type=submit]{background:#405b45;color:white;border:0}fieldset{min-width:0;border:1px solid #d9d1be;border-radius:8px;margin:16px 0;padding:12px}#feedback{font:16px system-ui;color:#803122}small{font:12px system-ui;letter-spacing:2px;color:#826044}
+</style><style>
+.photoFields{border:1px solid #d9d1be;border-radius:8px;margin:14px 0;padding:12px;min-width:0}
+.photoFields legend{font:16px system-ui;color:#405b45}
+.photoFields label{display:block;font:15px system-ui;border:0;padding:0}
+.photoFields input{display:block;width:100%;font:14px system-ui;margin:6px 0 12px;padding:8px}
+#photoPreview{max-width:100%;max-height:220px;border-radius:6px}
+@media(pointer:fine) and (min-width:761px){.cameraLabel{display:none!important}}
+</style>
+<main><a href="./">← Kulas Family Cookbook</a><h1>Add Recipe</h1><small>FAMILY RECIPE SUBMISSION</small>
+<p>Share a recipe with the family. The owner will review it before it appears in the cookbook.</p>
+<form id=recipeForm>
+<fieldset id=authFields><legend>Family account</legend><p>Sign in to submit to your assigned section.</p>
+<label>Email<input id=submitEmail type=email autocomplete=username required></label>
+<label>Password<input id=submitPassword type=password autocomplete=current-password required></label>
+<p><a href="admin.html">Set or reset your password</a></p></fieldset>
+<p>The Kulas Family Cookbook is public. After review, your display name, recipe, notes and photo may appear here. Please leave out private details.</p>
+<label>Recipe name<input name=title required maxlength=120></label>
+<label>Your display name<input name=contributor required maxlength=80></label>
+<label>Category<select name=category id=kind></select></label>
+<label>Ingredients · one per line<textarea name=ingredients required maxlength=4000 rows=4></textarea></label>
+<label>Directions<textarea name=directions required maxlength=8000 rows=5></textarea></label>
+<label>Family memory (optional)<textarea name=memory maxlength=1200 rows=2></textarea></label>
+<fieldset class=photoFields><legend>Dish photo (optional)</legend>
+<label>Upload an image<input type=file id=picture accept="image/jpeg,image/png,image/webp"></label>
+<label class=cameraLabel>Take a photo<input type=file id=camera accept="image/*" capture="environment"></label>
+<img id=photoPreview hidden alt="Selected dish photo"><button type=button id=clearPhoto hidden>Remove photo</button></fieldset>
+<button type=submit>Send for review</button>
+</form><p id=feedback role=status></p><a href="./">Return to cookbook</a></main>
+<script>
+const $=id=>document.getElementById(id)
+const endpoint='https://jiizgukpsfwjkunvpapm.supabase.co/rest/v1/cookbook_recipes',headers={apikey:'sb_publishable_4DF739iX3k7_tqcweEbWCg_tEddZ9GM'}
+const rest=endpoint.slice(0,endpoint.lastIndexOf('/')),memberUrl=rest+'/rpc/family_contribute'
+const form=$('recipeForm'),send=form.querySelector('button[type=submit]')
+for(let c of ['Breakfast','Soups','Salads','Main fare & sides','Bread','Desserts','Appetizers'])$('kind').add(new Option(c,c))
+let member=null
+let photoFile=null,photoURL=null
+function clearPhoto(){
+ photoFile=null
+ if(photoURL)URL.revokeObjectURL(photoURL)
+ photoURL=null;$('picture').value=$('camera').value=''
+ $('photoPreview').removeAttribute('src');$('photoPreview').hidden=$('clearPhoto').hidden=true
+}
+for(let id of ['picture','camera'])$(id).onchange=()=>{
+ let file=$(id).files[0];if(!file)return
+ if(file.size>10000000){clearPhoto();alert('Choose an image under 10 MB.');return}
+ if(photoURL)URL.revokeObjectURL(photoURL)
+ photoFile=file;photoURL=URL.createObjectURL(file)
+ $(id==='picture'?'camera':'picture').value=''
+ $('photoPreview').src=photoURL;$('photoPreview').hidden=$('clearPhoto').hidden=false
+}
+$('clearPhoto').onclick=clearPhoto
+form.addEventListener('reset',clearPhoto)
+
+async function compress(file){
+ if(!file)return null
+ if(file.size>10000000)throw Error()
+ const bitmap=await createImageBitmap(file),canvas=document.createElement('canvas')
+ try{for(let edge of [960,720,480,320]){
+ let s=Math.min(1,edge/Math.max(bitmap.width,bitmap.height))
+ canvas.width=Math.max(1,Math.round(bitmap.width*s));canvas.height=Math.max(1,Math.round(bitmap.height*s))
+ canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height)
+ let url=canvas.toDataURL('image/jpeg',.76)
+ if(url.length<=150000)return url
+ }}finally{bitmap.close()}
+ throw Error()
+}
+form.onsubmit=async event=>{
+ event.preventDefault()
+ if(send.disabled)return
+ let fields=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]))
+ let msg=$('feedback')
+ if(Object.entries(fields).some(([k,v])=>k!=='memory'&&!v)){msg.textContent='Please complete the required fields.';return}
+ send.disabled=true;msg.textContent='Preparing recipe…'
+ try{
+ try{fields.photo=await compress(photoFile)}catch{msg.textContent='Please choose a smaller JPEG, PNG or WebP photo, or remove it.';return}
+ msg.textContent='Sending…'
+ let url=memberUrl,h={...headers,'Content-Type':'application/json',Prefer:'return=minimal'},payload={pass:member?.pass,recipe:fields}
+ if(!member){
+ const auth=await fetch('https://jiizgukpsfwjkunvpapm.supabase.co/auth/v1/token?grant_type=password',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({email:$('submitEmail').value.trim(),password:$('submitPassword').value}),signal:AbortSignal.timeout(15000)})
+ if(!auth.ok)throw Error('Sign-in failed')
+ const session=await auth.json()
+ url=rest+'/rpc/cookbook_member';h.Authorization='Bearer '+session.access_token;payload={recipe:fields}
+ }
+ const res=await fetch(url,{method:'POST',headers:h,body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)})
+ if(!res.ok)throw Error()
+ form.reset();msg.textContent='Thank you! Your recipe is waiting for approval.';msg.scrollIntoView({block:'center'})
+ }catch{msg.textContent='We couldn’t confirm delivery. Your recipe is still in the form. Check your sign-in details and ensure the owner has invited your email.'}
+ finally{send.disabled=false}
+}
+
+async function invitation(){
+ const params=new URLSearchParams(location.hash.slice(1))
+ if(!params.has('family'))return
+ const pass=params.get('family');history.replaceState(null,'',location.pathname+location.search)
+ if(!/^[a-f0-9]{64}$/i.test(pass)){$('feedback').textContent='This invitation is invalid. Sign in with your email or ask for a new link.';return}
+ try{
+ const res=await fetch(memberUrl,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({pass}),signal:AbortSignal.timeout(15000)})
+ if(!res.ok)throw Error()
+ const info=await res.json();member={...info,pass}
+ $('authFields').hidden=true
+ for(let el of $('authFields').querySelectorAll('input'))el.required=false
+ $('feedback').textContent='Submitting to '+info.label
+ }catch{$('feedback').textContent='This invitation is unavailable. Sign in with your email or ask for a new link.'}
+}
+invitation()
+</script></html>
